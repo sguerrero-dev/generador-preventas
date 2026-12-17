@@ -373,6 +373,7 @@ const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Di
 const DIAS=[31,28,31,30,31,30,31,31,30,31,30,31];
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 
+const OR_CIUDAD={'Barranquilla':'Air-e','Santa Marta':'Air-e','Puerto Colombia':'Air-e','Soledad':'Air-e','Riohacha':'Air-e','Cartagena':'Afinia','Valledupar':'Afinia','Montería':'Afinia','Sincelejo':'Afinia','Medellín':'EPM','Envigado':'EPM','Rionegro':'EPM'};
 const CIUDADES={"Barranquilla":[10.9685,-74.7813],"Santa Marta":[11.2408,-74.199],"Cartagena":[10.391,-75.4794],"Puerto Colombia":[11.0167,-74.8833],"Soledad":[10.9184,-74.7646],"Valledupar":[10.4631,-73.2532],"Riohacha":[11.5444,-72.9072],"Montería":[8.7479,-75.8814],"Sincelejo":[9.3047,-75.3978],"Medellín":[6.2442,-75.5812],"Envigado":[6.1759,-75.5917],"Rionegro":[6.1551,-75.3737],"Bogotá":[4.711,-74.0721],"Cali":[3.4516,-76.532],"Bucaramanga":[7.1193,-73.1227],"Otra (coordenadas manuales)":null};
 
 // Curvas por unidad tomadas de las hojas Liquidación de los proyectos
@@ -528,9 +529,16 @@ function calc(){
   const t=+S.eco.tasa||0.12;R.vpn=R.flujo.reduce((a,f)=>a+f.neto/Math.pow(1+t,f.y),0);
   R.tir=irr(R.flujo.map(f=>f.neto));
   R.cobertura=R.prodAnual/(R.consMes.reduce((a,b)=>a+b,0)||1);
+  if(!OPT)R.opt=optimizar(R);
   razonar(R);
   return R;
 }
+let OPT=false;
+function optimizar(R0){OPT=true;const keep=JSON.stringify(S);let best=null;
+  try{for(let l=0.5;l<=1.301;l+=0.05){S=JSON.parse(keep);S.dim.limite=+l.toFixed(2);const r=calc();
+    if(+S.area.disp>0&&r.areaReq>+S.area.disp)continue;if(S.inv.tipo!=='offgrid'&&+S.trafo.disp>0&&r.acKW>+S.trafo.disp)continue;
+    if(!best||r.vpn>best.vpn)best={lim:+l.toFixed(2),vpn:r.vpn,tir:r.tir,pb:r.payback,Pp:r.Pp}}}
+  finally{S=JSON.parse(keep);OPT=false}return {best}}
 function irr(cf){let lo=-0.99,hi=1.5;const npv=r=>cf.reduce((a,v,i)=>a+v/Math.pow(1+r,i),0);if(npv(lo)*npv(hi)>0)return NaN;for(let k=0;k<100;k++){const m=(lo+hi)/2;if(npv(lo)*npv(m)<=0)hi=m;else lo=m}return (lo+hi)/2}
 
 /* ===================== CAPEX ===================== */
@@ -629,6 +637,9 @@ function razonar(R){
   if(+S.fac.contrib!==+S.fac.contribSel&&S.fac.contribSel!==undefined)add('cliente','info',`La contribución aplicada (${pct(S.fac.contrib)}) es distinta a la del estrato elegido (${pct(+S.fac.contribSel)}).`,()=>{S.fac.contrib=+S.fac.contribSel});
   // tarifa
   const cu=+S.fac.cu,C=+S.fac.c;
+  const orc=OR_CIUDAD[S.cli.ciudad];if(orc&&/factura/i.test(S.fac.origen||'')){const o=tarifas().operadores.find(x=>x.nombre===orc),h=o?.tarifas[0]?.historico.at(-1);add('tarifa','info',`Se usa el CU de la factura, que manda sobre la tabla. ${orc} atiende ${S.cli.ciudad}${h?` y su tabla llega hasta ${h.mes}: agrega este mes en Editar tabla de tarifas para tenerlo en próximas preventas`:''}.`)}
+  else if(orc&&!String(S.fac.origen||'').includes(orc)){const o=tarifas().operadores.find(x=>x.nombre===orc),t=o?.tarifas[0],h=t?.historico.at(-1);
+    add('tarifa','warn',`${S.cli.ciudad} la atiende ${orc}, pero la tarifa aplicada viene de "${S.fac.origen}".${h?` La más reciente de ${orc} en la tabla es ${t.nivel} ${h.mes}: CU ${nf(h.cu,2)}.`:` ${orc} todavía no tiene tarifas en la tabla. Escribe el CU de la factura.`}`,h?()=>{S.fac.cu=h.cu;const pc=[...t.historico].reverse().find(x=>x.c);S.fac.c=h.c||pc?.c||S.fac.c;S.fac.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}`}:null)}
   if(!cu)add('tarifa','bad','No hay CU. Sin tarifa no se puede calcular el costo ni el ahorro.');
   else if(cu<500||cu>1500)add('tarifa','warn',`Un CU de ${nf(cu,1)} $/kWh está fuera del rango normal en Colombia (unos 600 a 1.200). Verifica que no se haya escrito el valor sin decimales o con el componente equivocado.`);
   else add('tarifa','ok',`CU de ${nf(cu,1)} $/kWh. Con la contribución, cada kWh comprado a la red cuesta ${money(R.cuEff)}.`);
@@ -646,6 +657,10 @@ function razonar(R){
   if(+S.dim.limite>1.5)add('dim','warn',`Un límite de ${pct(S.dim.limite)} genera muchos excedentes. Por encima del consumo, cada kWh se vende a precio de bolsa (unos ${money(S.fac.bolsa)}) y no a CU, así que la planta se paga más lento.`);
   if(+S.dim.limite<0.7)add('dim','info',`Con un límite de ${pct(S.dim.limite)}, la planta cubre poco consumo. Sirve si hay restricción de área o de transformador.`);
   add('dim','ok',`La planta debe producir ${nf(R.Ed,1)} kWh/día. Eso pide ${nf(R.PpReq/1000,2)} kWp, que con paneles de ${S.dim.panelW} W da ${R.Np} paneles (${nf(R.Pp/1000,2)} kWp). Cubre el ${pct(R.cobertura)} del consumo anual.`);
+  if(!OPT&&R.opt&&R.opt.best){const b=R.opt.best,act=+S.dim.limite;
+    if(Math.abs(b.lim-act)>=0.05&&b.vpn>R.vpn*1.03)add('dim','info',`Optimizador: con un límite de ${pct(b.lim)} (${nf(b.Pp/1000,1)} kWp) el VPN sube de ${mm(R.vpn)} a ${mm(b.vpn)}, con TIR de ${pct(b.tir,1)} y retorno en ${b.pb!==null?nf(b.pb,1)+' años':'más de 20 años'}. Probé límites de 50% a 130% (para no sobredimensionar contra el consumo) respetando el área y el transformador.`,()=>{S.dim.limite=b.lim});
+    else add('dim','ok',`El límite de ${pct(act)} está en el punto económico óptimo o muy cerca: probé de 50% a 130% y ninguno mejora el VPN más de 3%.`)}
+  if(S.inv.fase==='bifasico'&&R.Pp>15000)add('dim','warn',`Una planta de ${nf(R.Pp/1000,1)} kWp en bifásico pide varios inversores. Si el cliente tiene acometida trifásica, un solo inversor trifásico suele salir más barato.`,()=>{S.inv.fase='trifasico';S.inv.auto=true});
   if(Math.abs(R.Pp-R.PpReq)/R.PpReq>0.08)add('dim','info',`Al redondear a ${R.Np} paneles, la potencia queda ${pct((R.Pp-R.PpReq)/R.PpReq)} por encima o por debajo de lo requerido. Con otro panel del catálogo el redondeo puede ajustar mejor.`);
   // inversor
   if(!R.inv)add('inv','bad','No hay inversores en el catálogo para esta combinación de tipo y fase. Cambia la fase o agrega el equipo en data/catalogo.json.');
@@ -738,6 +753,7 @@ document.addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;l
   if(k==='dim.panel'){const p=CAT.paneles[v];S.dim.panelW=p.w;S.dim.panelArea=p.area}
   if(k==='cli.tipo'&&!S.cur.perfil){}
   if(k==='cli.ciudad'&&CIUDADES[v]){S.cli.lat=CIUDADES[v][0];S.cli.lon=CIUDADES[v][1]}
+  if(/^cli\.(ciudad|lat|lon)$/.test(k)){clearTimeout(nasaT);nasaT=setTimeout(()=>nasa(true),900);selOR()}
   update(k)});
 let saveT;
 function update(changed){R=calc();bindInputs();render();clearTimeout(saveT);saveT=setTimeout(()=>{const ok=store.set('pv-actual',S);if(!ok){const c={...S,img:{}};store.set('pv-actual',c)}},400)}
@@ -813,7 +829,10 @@ $('bPegar').onclick=()=>{const v=$('pegarCons').value.split(/[\s,;]+/).map(x=>+x
 /* ===================== NASA POWER ===================== */
 function nasaUrl(){return `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${+S.cli.lon}&latitude=${+S.cli.lat}&format=JSON`}
 function leerNasa(j){const p=j?.properties?.parameter?.ALLSKY_SFC_SW_DWN;if(!p)throw new Error('formato');const k=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];const v=k.map(x=>+p[x]);if(v.some(x=>!(x>0&&x<12)))throw new Error('valores');S.dim.hsp=v.map(x=>+x.toFixed(2));S.dim.hspFuente=`NASA POWER (${(+S.cli.lat).toFixed(3)}, ${(+S.cli.lon).toFixed(3)})`;update()}
-$('bNasa').onclick=async()=>{$('nasaInfo').textContent='Consultando NASA POWER…';try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(nasaUrl(),{signal:ctl.signal});clearTimeout(tm);leerNasa(await r.json())}catch(e){$('nasaInfo').textContent='No se pudo consultar desde aquí. Abre el enlace de abajo y pega la respuesta.';document.querySelector('#s-dim details').open=true}};
+let nasaT;
+function selOR(){const n=OR_CIUDAD[S.cli.ciudad];if(!n)return;const i=tarifas().operadores.findIndex(o=>o.nombre===n);if(i>=0){$('tOR').value=i;tarNivel()}}
+async function nasa(silencio){$('nasaInfo').textContent='Consultando NASA POWER…';try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(nasaUrl(),{signal:ctl.signal});clearTimeout(tm);leerNasa(await r.json())}catch(e){$('nasaInfo').textContent='No se pudo consultar desde aquí. Abre el enlace de abajo y pega la respuesta.';if(!silencio)document.querySelector('#s-dim details').open=true}}
+$('bNasa').onclick=()=>nasa(false);
 $('bNasaPaste').onclick=()=>{try{leerNasa(JSON.parse($('nasaPaste').value));$('nasaPaste').value=''}catch(e){$('nasaInfo').textContent='No reconocí la respuesta. Copia el texto completo que muestra la página de la NASA.'}};
 
 /* ===================== TARIFAS ===================== */
@@ -917,6 +936,8 @@ R=calc();bindInputs();render();
 const h=STEPS.findIndex(s=>'#'+s.id===location.hash);show(h>=0?h:0);
 addEventListener('hashchange',()=>{const i=STEPS.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)show(i)});
 cargarDatos();
+selOR();
+if(location.protocol.startsWith('http')&&!/claude/.test(location.host)&&/Proyectos anteriores/.test(S.dim.hspFuente))nasa(true);
 }
 </script>
 </body>
