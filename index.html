@@ -181,6 +181,8 @@ textarea{min-height:90px}
       <label>CU<input id="nCu" type="number" step="0.0001"></label>
       <label>C<input id="nC" type="number" step="0.0001"></label>
     </div>
+    <label>Leer PDF de tarifas publicado por el operador<input type="file" id="fTarOR" accept="application/pdf"></label>
+    <div id="tarPrev"></div>
     <div class="row"><button id="bAddTarifa">Agregar a la tabla</button><button id="bExpTarifas">Copiar tarifas.json</button></div>
     <label>Fuente de tarifas (URL de JSON: archivo del repositorio, blob de Azure o API)<input id="cfgUrl" placeholder="data/tarifas.json"></label>
     <p class="note">Las tarifas que agregas aquí quedan en este navegador. Para que todo el equipo las vea, pega el JSON copiado en <code>data/tarifas.json</code> del repositorio, o publica el archivo en Azure y pon su URL arriba.</p>
@@ -291,8 +293,9 @@ textarea{min-height:90px}
     <label>Comisión<input id="cap.com" data-k="cap.com" type="number" step="0.005"></label>
     <label>Imprevistos<input id="cap.imp" data-k="cap.imp" type="number" step="0.005"></label>
     <label>Mano de obra ($/Wp, costo)<input id="cap.mo" data-k="cap.mo" type="number"></label>
-    <label>TRM para equipos cotizados en USD<input id="cap.trm" data-k="cap.trm" type="number" placeholder="3450"></label>
+    <label>TRM para equipos en USD <span class="u" id="trmInfo"></span><input id="cap.trm" data-k="cap.trm" type="number" placeholder="3450"></label>
   </div>
+  <div class="panel noprint"><h3>Actualizar precios con una cotización</h3><div class="row"><label>PDF de cotización (Energía & Movilidad u otro proveedor)<input type="file" id="fCot" accept="application/pdf" multiple></label><button id="bExpCat">Copiar catalogo.json</button></div><p class="note" id="cotInfo"></p></div>
   <div class="scroll"><table id="tCapex"></table></div>
   <div class="res" id="rCapex"></div>
   <div class="panel"><h3>Contra tu histórico de preventas ($/Wp con IVA)</h3><p class="note" id="refsNota" style="margin:0"></p><div id="refs"></div></div>
@@ -953,7 +956,7 @@ async function leerArchivos(files){
       if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){const {txt:t,pdf}=await textoPDF(file);txt=t;const cv=await imgPDF(pdf);thumb=await miniatura(cv.toDataURL('image/jpeg',0.8));
         if(txt.replace(/\s/g,'').length<80){info.textContent=`${file.name}: el PDF es escaneado, aplicando OCR…`;txt=await ocr(cv,p=>info.textContent=`${file.name}: OCR ${p}%`)}}
       else{const url=URL.createObjectURL(file);thumb=await miniatura(url);txt=await ocr(file,p=>info.textContent=`${file.name}: reconociendo texto ${p}%`)}
-      const p=parseFactura(txt);integrar(p,file.name,thumb);
+      const p=parseFactura(txt);integrar(p,file.name,thumb);tarifaDesdeFactura(p);
       if(p.ok<2)info.textContent=`${file.name}: leí poco (${p.ok} de 4 datos). Revisa y completa a mano.`}
     catch(e){info.textContent=`No pude leer ${file.name} aquí (${e.message==='lib'?'no cargó el lector':'error de lectura'}). En GitHub Pages funciona; también puedes pegar su texto abajo.`;
       const f=nuevaFact({nombre:file.name.replace(/\.[^.]+$/,'')});if(/^image/.test(file.type))S.img[f.id]=await miniatura(URL.createObjectURL(file));S.facts.push(f);S.act=S.facts.length-1}
@@ -961,7 +964,7 @@ async function leerArchivos(files){
   if(!/No pude|leí poco/.test(info.textContent))info.textContent=`Listo: ${files.length} archivo(s) leído(s). Revisa cada factura abajo; el asistente marca lo que falte.`}
 $('fFacts').onchange=()=>{const fs=[...$('fFacts').files];if(fs.length)leerArchivos(fs).finally(()=>$('fFacts').value='')};
 $('bAddFact').onclick=()=>{S.facts.push(nuevaFact({nombre:'Factura '+(S.facts.length+1),cu:S.fac.cu,c:S.fac.c,origen:S.fac.origen}));S.act=S.facts.length-1;update()};
-$('bLeerTxt').onclick=()=>{const t=$('factTxt').value;if(!t.trim())return;const p=parseFactura(t);integrar(p,'Factura pegada');$('factTxt').value='';$('lecInfo').textContent=`Texto leído: ${S.facts[S.act].lectura}.`;update()};
+$('bLeerTxt').onclick=()=>{const t=$('factTxt').value;if(!t.trim())return;const p=parseFactura(t);integrar(p,'Factura pegada');tarifaDesdeFactura(p);$('factTxt').value='';$('lecInfo').textContent=`Texto leído: ${S.facts[S.act].lectura}.`;update()};
 function renderFacts(){const F=S.facts;
   $('factList').innerHTML=F.map((f,i)=>`<div class="msg ${i==S.act?'info':'ok'}" style="grid-template-columns:auto minmax(0,1fr)"><i>${i+1}</i><div class="grid" style="gap:8px">
     <label>Nombre<input data-ff="nombre" data-i="${i}" value="${esc(f.nombre)}"></label><label>NIC<input data-ff="nic" data-i="${i}" value="${esc(f.nic)}"></label>
@@ -974,6 +977,49 @@ function renderFacts(){const F=S.facts;
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]'),d=e.target.closest('[data-del]');
   if(a){S.act=+a.dataset.act;update()}
   if(d){const i=+d.dataset.del;const f=S.facts[i];delete S.img[f.id];S.facts.splice(i,1);S.act=Math.min(S.act,S.facts.length-1);update()}});
+
+
+/* ===================== CONEXIONES EN VIVO ===================== */
+// TRM del día: datos abiertos (Superintendencia Financiera / datos.gov.co)
+async function trmLive(){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),10000);
+  const r=await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$order=vigenciadesde%20DESC&$limit=1',{signal:ctl.signal});const j=await r.json();const v=+j?.[0]?.valor;
+  if(v>1000&&v<10000){CAT.trm=v;$('trmInfo').textContent=`· TRM oficial ${nf(v,2)} (${String(j[0].vigenciadesde||'').slice(0,10)}). Escribe un valor solo si quieres otra.`;update()}}
+  catch(e){$('trmInfo').textContent='· no se pudo consultar la TRM oficial; se usa '+nf(CAT.trm)}}
+// catálogo: cambios locales que vienen de cotizaciones leídas
+function aplicarCatLocal(){const L=store.get('pv-catalogo-local')||{};for(const g of['inversores','baterias','paneles'])(CAT[g]||[]).forEach(x=>{const k=codigo(x.modelo);if(k&&L[k]){Object.assign(x,L[k])}});
+  for(const k in (CAT.accesorios||{})){const a=CAT.accesorios[k],c=codigo(a.modelo);if(c&&L[c])Object.assign(a,L[c])}}
+function codigo(s){const m=String(s||'').toUpperCase().match(/\b(GW[\w.\-]+|GMK?\d+|SEC\d+|LX\s?[AU][\d.\-\/]+|EZLINK\d*|JAM[\w]+)/);return m?m[1].replace(/\s/g,''):null}
+async function leerCotizacion(file){const {txt}=await textoPDF(file);const t=txt.replace(/\u00a0/g,' ');
+  const q=(t.match(/(?:Cotizaci[oó]n|Pedido|Presupuesto)\s*#?\s*(S\d+)/i)||[])[1]||file.name.replace(/\.pdf$/i,'');
+  const f=t.match(/(\d{2})[-\/](\d{2})[-\/](20\d{2})/);const fecha=f?`${f[3]}-${f[2]}`:new Date().toISOString().slice(0,7);
+  const L=store.get('pv-catalogo-local')||{};let n=0;const items=[];
+  for(const m of t.matchAll(/\[([^\]]+)\]([^\[]{0,400})/g)){const cod=codigo('['+m[1]+']')||codigo(m[1]);if(!cod)continue;
+    const usd=m[2].match(/USD\s*([\d.]+,\d{2})/),cop=m[2].match(/\$\s*([\d.]{4,},\d{2})/);
+    let upd=null;if(cop&&!usd)upd={costo:Math.round(numCO(cop[1])),usd:undefined};else if(usd)upd={usd:numCO(usd[1]),costo:null};if(!upd)continue;
+    const enCat=['inversores','baterias','paneles'].some(g=>(CAT[g]||[]).some(x=>codigo(x.modelo)===cod))||Object.values(CAT.accesorios||{}).some(a=>codigo(a.modelo)===cod);
+    items.push(`${cod}: ${upd.costo?money(upd.costo):'USD '+nf(upd.usd,2)}${enCat?'':' (no está en el catálogo)'}`);
+    if(enCat){L[cod]={...upd,cot:q,fecha};n++}}
+  store.set('pv-catalogo-local',L);return {q,n,items}}
+$('fCot').onchange=async()=>{const fs=[...$('fCot').files];let out=[];for(const f of fs){try{$('cotInfo').textContent='Leyendo '+f.name+'…';const r=await leerCotizacion(f);out.push(`${r.q}: ${r.n} precio(s) actualizados${r.items.length?' — '+r.items.join(' · '):''}`)}catch(e){out.push(f.name+': no se pudo leer')}}
+  aplicarCatLocal();update();$('cotInfo').textContent=out.join(' | ')+'. Los cambios quedan en este navegador; copia el catalogo.json al repositorio para que los vea todo el equipo.';$('fCot').value=''};
+$('bExpCat').onclick=async()=>{const s=JSON.stringify(CAT,null,1);try{await navigator.clipboard.writeText(s);$('cotInfo').textContent='catalogo.json copiado. Pégalo en data/catalogo.json del repositorio.'}catch(e){dlg('catalogo.json',`<textarea style="min-height:300px">${esc(s)}</textarea>`)}};
+// tarifas: cada factura leída alimenta la tabla
+function tarifaDesdeFactura(p){if(!p.or||!p.cu||!p.periodo)return;const loc=store.get('pv-tarifas-local')||[];
+  if(!loc.some(x=>x.or===p.or&&x.mes===p.periodo&&x.prop==='Según factura'))loc.push({or:p.or,nivel:'N1',prop:'Según factura',mes:p.periodo,cu:p.cu,c:p.c||null});store.set('pv-tarifas-local',loc);tarUI(true)}
+// tarifas: leer el PDF mensual publicado por el operador
+let TPREV=[];
+$('fTarOR').onchange=async()=>{const f=$('fTarOR').files[0];if(!f)return;$('tarPrev').textContent='Leyendo '+f.name+'…';
+  try{const {txt}=await textoPDF(f);const or=(OPERADORES.find(o=>o[1].test(txt))||[])[0]||'';
+    const mm=txt.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\s*(?:de\s*)?(20\d{2})/i);
+    const mes=mm?mm[2]+'-'+String(MESES_RX[mm[1].slice(0,3).toLowerCase()]).padStart(2,'0'):'';
+    TPREV=[];for(const line of txt.split('\n')){const nv=line.match(/\b(?:nivel|N)\s*([1-4])\b/i);if(!nv)continue;
+      const nums=[...line.matchAll(/\d{1,3}(?:[.,]\d{3})*[.,]\d+|\d{3,4}/g)].map(x=>numCO(x[0])).filter(v=>v>300&&v<2500);if(!nums.length)continue;
+      const prop=/compartid/i.test(line)?'Activos compartidos':/(cliente|usuario)\s*propietario/i.test(line)?'Cliente propietario':'OR propietario';
+      TPREV.push({or,nivel:'N'+nv[1],prop,mes,cu:nums[0],c:null})}
+    const vistos=new Set();TPREV=TPREV.filter(x=>{const k=x.nivel+x.prop;if(vistos.has(k))return false;vistos.add(k);return true});
+    $('tarPrev').innerHTML=TPREV.length?`<p class="note">Encontré ${TPREV.length} tarifa(s) de ${esc(or||'operador sin identificar')} ${esc(mes)}. Revisa y agrega:</p><table><tr><th>Nivel</th><th>Propiedad</th><th>CU</th></tr>${TPREV.map(x=>`<tr><td>${x.nivel}</td><td>${esc(x.prop)}</td><td>${nf(x.cu,2)}</td></tr>`).join('')}</table><button id="bTarOK" class="pri">Agregar a la tabla</button>`:'<p class="note">No encontré filas de CU por nivel en ese PDF. Agrega la tarifa a mano abajo.</p>'}
+  catch(e){$('tarPrev').textContent='No se pudo leer el PDF aquí. En GitHub Pages funciona.'}$('fTarOR').value=''};
+document.addEventListener('click',e=>{if(e.target.id!=='bTarOK')return;const loc=store.get('pv-tarifas-local')||[];TPREV.forEach(x=>loc.push({or:x.or||'Sin operador',nivel:x.nivel,prop:x.prop,mes:x.mes||new Date().toISOString().slice(0,7),cu:x.cu,c:x.c}));store.set('pv-tarifas-local',loc);tarUI();$('tarPrev').innerHTML=`<p class="note">${TPREV.length} tarifa(s) agregadas.</p>`});
 
 /* ===================== NASA POWER ===================== */
 function nasaUrl(){return `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${+S.cli.lon}&latitude=${+S.cli.lat}&format=JSON`}
@@ -1008,7 +1054,8 @@ $('cfgUrl').onchange=()=>{store.set('pv-cfg-url',$('cfgUrl').value.trim());carga
 async function cargarDatos(){
   const url=store.get('pv-cfg-url')||'data/tarifas.json';
   try{const r=await fetch(url,{cache:'no-store'});if(r.ok){TAR=await r.json();tarUI()}}catch(e){}
-  try{const r=await fetch('data/catalogo.json',{cache:'no-store'});if(r.ok){CAT=await r.json();fillSelects();update()}}catch(e){}
+  try{const r=await fetch('data/catalogo.json',{cache:'no-store'});if(r.ok){CAT=await r.json();aplicarCatLocal();fillSelects();update()}}catch(e){}
+  trmLive();
   try{const r=await fetch('data/historico.json',{cache:'no-store'});if(r.ok){HIS=await r.json();update()}}catch(e){}
 }
 
@@ -1081,7 +1128,7 @@ function dlg(t,html){$('dlgT').textContent=t;$('dlgB').innerHTML=html;$('dlg').c
 $('dlgX').onclick=()=>$('dlg').classList.remove('on');
 
 /* ===================== ARRANQUE ===================== */
-fillSelects();tarUI();
+aplicarCatLocal();fillSelects();tarUI();
 R=calc();bindInputs();render();
 const h=STEPS.findIndex(s=>'#'+s.id===location.hash);show(h>=0?h:0);
 addEventListener('hashchange',()=>{const i=STEPS.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)show(i)});
