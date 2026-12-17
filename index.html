@@ -1044,7 +1044,7 @@ async function spLista(nombre,cols){if(LISTAS[nombre])return LISTAS[nombre];cons
   return LISTAS[nombre]=l.id}
 const COLS_PV=[{name:'PreventaId',text:{}},{name:'Cliente',text:{}},{name:'Ciudad',text:{}},{name:'kWp',number:{}},{name:'InversionConIVA',number:{}},{name:'Tipo',text:{}},{name:'Datos',text:{allowMultipleLines:true,linesForEditing:6}}];
 const COLS_CFG=[{name:'Datos',text:{allowMultipleLines:true,linesForEditing:6}}];
-async function spConectar(){try{spEstado('Conectando con Microsoft 365…');await msalInit();if(!CUENTA){const r=await MSAL.loginPopup({scopes:MS.scopes});CUENTA=r.account}
+async function spConectar(){try{spEstado('Conectando con Microsoft 365…');await msalInit();if(!CUENTA){const r=await MSAL.loginPopup({scopes:MS.scopes,prompt:'select_account'});CUENTA=r.account}
   await spLista('Preventas Solares',COLS_PV);await spLista('Preventas Config',COLS_CFG);spEstado(`Conectado como ${CUENTA.username} · ${sitioUrl()}`);
   $('bSp').textContent='SharePoint ✓';await spBajarConfig();await spListar()}
   catch(e){spEstado('No se pudo conectar: '+e.message+'. Revisa la URL del sitio o tus permisos en él.')}}
