@@ -131,11 +131,20 @@ textarea{min-height:90px}
     <label>Latitud<input id="cli.lat" data-k="cli.lat" type="number" step="0.0001"></label>
     <label>Longitud<input id="cli.lon" data-k="cli.lon" type="number" step="0.0001"></label>
   </div>
-  <div class="panel foto">
-    <h3>Factura</h3>
-    <input type="file" id="fFactura" accept="image/*" aria-label="Foto de la factura">
-    <img id="imgFactura" alt="Factura cargada" hidden>
-    <p class="note">La foto queda guardada con la preventa en este navegador. Con ella a la vista, transcribe consumos (paso 3) y los componentes de la tarifa (paso 2).</p>
+  <div class="panel">
+    <h3>Facturas del proyecto</h3>
+    <p class="note" style="margin:0">Sube una o varias facturas de cualquier operador, en PDF o en foto. Pueden ser varios NIC del mismo proyecto o varios meses del mismo NIC: la app las lee, las une por NIC y suma los consumos mes a mes.</p>
+    <div class="row noprint">
+      <label>Subir facturas (PDF o imagen, varias a la vez)<input type="file" id="fFacts" accept="application/pdf,image/*" multiple></label>
+      <button id="bAddFact">Agregar factura vacía</button>
+    </div>
+    <p class="note" id="lecInfo"></p>
+    <div id="factList" class="ia"></div>
+    <details class="noprint"><summary class="note">¿La factura no se pudo leer? Pega aquí su texto</summary>
+      <textarea id="factTxt" aria-label="Texto de la factura" placeholder="Abre el PDF, selecciona todo (Ctrl+A), copia y pega aquí"></textarea>
+      <button id="bLeerTxt">Leer texto</button>
+    </details>
+    <div class="foto"><img id="imgFactura" alt="Factura activa" hidden></div>
   </div>
   <div class="how"><b>Cómo funciona.</b> La ciudad fija latitud y longitud, que luego se usan para pedir a la NASA las horas sol pico del sitio. El estrato o uso define la contribución: la hoja <i>Datos 2</i> multiplicaba el costo por 1,2, que es el 20% de contribución de estratos 5 y 6, comercial e industrial.</div>
   <div class="ia" data-ia="cliente"></div>
@@ -151,15 +160,17 @@ textarea{min-height:90px}
   </div>
   <div class="row"><button id="bUsarTarifa" class="pri">Usar esta tarifa</button><span class="note" id="tInfo"></span></div>
   <div class="panel">
-    <h3>Tarifa aplicada a la preventa</h3>
+    <h3>Tarifa de cada factura</h3>
     <div class="grid">
-      <label>CU · costo unitario ($/kWh)<input id="fac.cu" data-k="fac.cu" type="number" step="0.0001"></label>
-      <label>C · comercialización ($/kWh)<input id="fac.c" data-k="fac.c" type="number" step="0.0001"></label>
+      <label>Factura<select id="b_sel"></select></label>
+      <label>CU · costo unitario ($/kWh)<input id="b_cu" data-bf="cu" type="number" step="0.0001"></label>
+      <label>C · comercialización ($/kWh)<input id="b_c" data-bf="c" type="number" step="0.0001"></label>
       <label>Contribución<input id="fac.contrib" data-k="fac.contrib" type="number" step="0.01"></label>
       <label>Precio de bolsa ($/kWh)<input id="fac.bolsa" data-k="fac.bolsa" type="number"></label>
-      <label>Origen<input id="fac.origen" data-k="fac.origen"></label>
+      <label>Origen<input id="b_origen" data-bf="origen"></label>
     </div>
-    <p class="note">Si la factura trae CU distinto al publicado, escribe el de la factura: manda sobre la tabla. Componentes de referencia en la factura: G + T + R + PR + D + C = CU.</p>
+    <div class="res" id="rTar"></div>
+    <p class="note">Con varias facturas, el CU del proyecto es el promedio ponderado por consumo. Si la factura trae CU distinto al publicado, escribe el de la factura: manda sobre la tabla. Componentes de referencia en la factura: G + T + R + PR + D + C = CU.</p>
   </div>
   <details class="panel noprint"><summary><b>Editar tabla de tarifas</b> · agregar mes u operador</summary>
     <div class="grid">
@@ -181,7 +192,7 @@ textarea{min-height:90px}
 <section class="step" id="s-consumo" data-t="Consumos y costo">
   <h2>Consumos y costo de energía</h2>
   <p class="lead">Llena los consumos mensuales de la factura. Cada mes se multiplica por la tarifa y la contribución para sacar su costo, y la suma da el costo anual.</p>
-  <div class="row noprint"><button id="bAddMes">Agregar mes</button><button id="bDelMes">Quitar último</button><label>Pegar consumos (separados por espacio o coma)<input id="pegarCons" placeholder="347 233 376 444 …"></label><button id="bPegar">Aplicar</button></div>
+  <div class="row noprint"><button id="bAddMes">Agregar mes</button><button id="bDelMes">Quitar último</button><label>Pegar consumos en la factura activa (separados por espacio o coma)<input id="pegarCons" placeholder="347 233 376 444 …"></label><button id="bPegar">Aplicar</button></div>
   <div class="scroll"><table id="tCons"></table></div>
   <div class="panel"><h3>Consumo vs costo mensual</h3><div class="legend"><span><i style="background:var(--co)"></i>Consumo kWh</span><span><i style="background:var(--sun)"></i>Costo $</span></div><svg class="chart" id="chCons"></svg></div>
   <div class="res" id="rCons"></div>
@@ -387,12 +398,13 @@ const PERFIL_TIPO={Residencial:"Residencial (consumo nocturno)",Comercial:"Comer
 
 let TAR=JSON.parse($('seedTarifas').textContent), CAT=JSON.parse($('seedCatalogo').textContent);
 
+function nuevaFact(o={}){return Object.assign({id:'f'+Math.random().toString(36).slice(2,8),nombre:'',nic:'',or:'',cu:0,c:0,origen:'',cons:{},comps:{},periodo:'',lectura:''},o)}
 function defaults(){
   const cons=[347,233,376,444,517,854,578,909,953,884,761,894];
   return {
     id:'p'+Date.now(), cli:{nombre:'',nic:'',tipo:'Residencial',ciudad:'Barranquilla',dir:'',lat:10.9685,lon:-74.7813},
     fac:{contribSel:'0.2',contrib:0.2,cu:1005.404,c:141.4746,bolsa:500,origen:'Factura de ejemplo · dic-2026'},
-    cons:cons.map((k,i)=>({mes:'2026-'+String(i+1).padStart(2,'0'),kwh:k})),
+    facts:[nuevaFact({nombre:'Factura de ejemplo',or:'',cu:1005.404,c:141.4746,origen:'Factura de ejemplo · dic-2026',cons:Object.fromEntries(cons.map((k,i)=>['2026-'+String(i+1).padStart(2,'0'),k]))})],act:0,
     dim:{nMeses:12,limite:1.2,pr:0.8,panel:1,panelW:710,panelArea:2.5,hsp:[5.69,6.04,5.87,5.51,5.17,5.37,5.53,5.46,5.28,4.84,4.72,5.22],hspFuente:'Proyectos anteriores (Magdalena, NASA)'},
     inv:{tipo:'ongrid',fase:'bifasico',idx:-1,qty:1,sobre:0.35,auto:true},
     bat:{idx:0,modo:'noche',n:0,dod:0.9,auto:true},
@@ -404,6 +416,8 @@ function defaults(){
   };
 }
 let S=Object.assign(defaults(),store.get('pv-actual')||{});
+function migrar(){if(!Array.isArray(S.facts)||!S.facts.length){const c=Array.isArray(S.cons)?S.cons:[];S.facts=[nuevaFact({nombre:S.cli?.nic?'NIC '+S.cli.nic:'Factura 1',nic:S.cli?.nic||'',cu:+S.fac?.cu||0,c:+S.fac?.c||0,origen:S.fac?.origen||'',cons:Object.fromEntries(c.map(m=>[m.mes,+m.kwh]))})]}delete S.cons;if(!(S.act<S.facts.length))S.act=0}
+migrar();
 for(const k of Object.keys(defaults()))if(typeof defaults()[k]==='object'&&!Array.isArray(defaults()[k]))S[k]=Object.assign(defaults()[k],S[k]||{});
 
 const get=(p)=>p.split('.').reduce((o,k)=>o?.[k],S);
@@ -438,9 +452,16 @@ function dia(dc,dp,pu,capBat,offgrid){
 }
 function calc(){
   const R={msgs:{}};
-  const cu=+S.fac.cu||0,C=+S.fac.c||0,ct=+S.fac.contrib||0;
+  const ct=+S.fac.contrib||0,F=S.facts;
+  R.meses=[...new Set(F.flatMap(f=>Object.keys(f.cons)))].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().slice(-24);
+  R.faltan=[];
+  F.forEach(f=>{const v=Object.values(f.cons).map(Number).filter(x=>x>0);f._prom=v.length?v.reduce((a,b)=>a+b,0)/v.length:0;const fal=R.meses.filter(m=>!(+f.cons[m]>0));if(fal.length&&v.length)R.faltan.push({f,fal})});
+  R.cons=R.meses.map(mes=>{let kwh=0,costo=0,pond=0,pc=0;F.forEach(f=>{const k=+f.cons[mes]>0?+f.cons[mes]:f._prom;kwh+=k;costo+=k*(+f.cu||0)*(1+ct);pond+=k*(+f.cu||0);pc+=k*(+f.c||0)});return {mes,kwh,costo,pond,pc}});
+  const u12=R.cons.slice(-12),sk=u12.reduce((a,m)=>a+m.kwh,0)||1;
+  S.fac.cu=+(u12.reduce((a,m)=>a+m.pond,0)/sk).toFixed(4)||+F[0]?.cu||0;S.fac.c=+(u12.reduce((a,m)=>a+m.pc,0)/sk).toFixed(4)||+F[0]?.c||0;
+  S.fac.origen=F.length>1?`${F.length} facturas · CU ponderado por consumo`:(F[0]?.origen||'');
+  const cu=+S.fac.cu||0,C=+S.fac.c||0;
   R.cuEff=cu*(1+ct);
-  R.cons=S.cons.map(m=>({...m,costo:(+m.kwh||0)*R.cuEff}));
   const last12=R.cons.slice(-12);
   R.costoAnual=last12.reduce((a,m)=>a+m.costo,0);
   R.consAnual=last12.reduce((a,m)=>a+(+m.kwh||0),0);
@@ -635,11 +656,21 @@ function razonar(R){
   const c=CIUDADES[S.cli.ciudad];
   if(c&&(Math.abs(c[0]-S.cli.lat)>0.6||Math.abs(c[1]-S.cli.lon)>0.6))add('cliente','warn',`Las coordenadas (${S.cli.lat}, ${S.cli.lon}) quedan lejos de ${S.cli.ciudad}. Las HSP dependen del sitio, así que revisa la ciudad o las coordenadas.`);
   if(+S.fac.contrib!==+S.fac.contribSel&&S.fac.contribSel!==undefined)add('cliente','info',`La contribución aplicada (${pct(S.fac.contrib)}) es distinta a la del estrato elegido (${pct(+S.fac.contribSel)}).`,()=>{S.fac.contrib=+S.fac.contribSel});
+  // facturas
+  if(S.facts.length>1)add('cliente','ok',`${S.facts.length} facturas sumadas mes a mes: ${nf(R.consAnual)} kWh/año en total. CU ponderado por consumo: ${nf(S.fac.cu,2)} $/kWh.`);
+  const nics={};S.facts.forEach(f=>{if(f.nic)nics[f.nic]=(nics[f.nic]||0)+1});Object.entries(nics).filter(x=>x[1]>1).forEach(([n])=>add('cliente','warn',`El NIC ${n} aparece en dos facturas separadas. Si es el mismo servicio, quita una para no sumar el consumo dos veces.`));
+  S.facts.forEach((f,i)=>{const nm=f.nic?'NIC '+f.nic:f.nombre||'Factura '+(i+1);
+    if(!(+f.cu>0))add('cliente','bad',`${nm}: falta el CU. Escríbelo en el paso 2 o súbela de nuevo.`);
+    else if(f.cu<500||f.cu>1500)add('cliente','warn',`${nm}: el CU leído (${nf(f.cu,2)}) se ve fuera de rango. Confírmalo con la factura.`);
+    if(!Object.keys(f.cons).length)add('cliente','bad',`${nm}: no tiene consumos. Llénalos en el paso 3.`);
+    if(!f.or)add('cliente','info',`${nm}: no identifiqué el operador. Escríbelo para comparar con la tabla de tarifas.`);
+    const orc=OR_CIUDAD[S.cli.ciudad];if(f.or&&orc&&f.or!==orc&&!/vatia|enerbit/i.test(f.or))add('cliente','warn',`${nm} es de ${f.or}, pero ${S.cli.ciudad} la atiende ${orc}. Revisa la ciudad del proyecto.`)});
+  R.faltan.forEach(({f,fal})=>add('consumo','info',`${f.nic?'NIC '+f.nic:f.nombre}: le faltan ${fal.length} mes(es) (${fal.slice(0,4).join(', ')}${fal.length>4?'…':''}). Los completé con su promedio (${nf(f._prom)} kWh) para no subestimar el total.`));
   // tarifa
   const cu=+S.fac.cu,C=+S.fac.c;
   const orc=OR_CIUDAD[S.cli.ciudad];if(orc&&/factura/i.test(S.fac.origen||'')){const o=tarifas().operadores.find(x=>x.nombre===orc),h=o?.tarifas[0]?.historico.at(-1);add('tarifa','info',`Se usa el CU de la factura, que manda sobre la tabla. ${orc} atiende ${S.cli.ciudad}${h?` y su tabla llega hasta ${h.mes}: agrega este mes en Editar tabla de tarifas para tenerlo en próximas preventas`:''}.`)}
   else if(orc&&!String(S.fac.origen||'').includes(orc)){const o=tarifas().operadores.find(x=>x.nombre===orc),t=o?.tarifas[0],h=t?.historico.at(-1);
-    add('tarifa','warn',`${S.cli.ciudad} la atiende ${orc}, pero la tarifa aplicada viene de "${S.fac.origen}".${h?` La más reciente de ${orc} en la tabla es ${t.nivel} ${h.mes}: CU ${nf(h.cu,2)}.`:` ${orc} todavía no tiene tarifas en la tabla. Escribe el CU de la factura.`}`,h?()=>{S.fac.cu=h.cu;const pc=[...t.historico].reverse().find(x=>x.c);S.fac.c=h.c||pc?.c||S.fac.c;S.fac.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}`}:null)}
+    add('tarifa','warn',`${S.cli.ciudad} la atiende ${orc}, pero la tarifa aplicada viene de "${S.fac.origen}".${h?` La más reciente de ${orc} en la tabla es ${t.nivel} ${h.mes}: CU ${nf(h.cu,2)}.`:` ${orc} todavía no tiene tarifas en la tabla. Escribe el CU de la factura.`}`,h?()=>{const f=S.facts[S.act];f.cu=h.cu;const pc=[...t.historico].reverse().find(x=>x.c);f.c=h.c||pc?.c||f.c;f.or=o.nombre;f.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}`}:null)}
   if(!cu)add('tarifa','bad','No hay CU. Sin tarifa no se puede calcular el costo ni el ahorro.');
   else if(cu<500||cu>1500)add('tarifa','warn',`Un CU de ${nf(cu,1)} $/kWh está fuera del rango normal en Colombia (unos 600 a 1.200). Verifica que no se haya escrito el valor sin decimales o con el componente equivocado.`);
   else add('tarifa','ok',`CU de ${nf(cu,1)} $/kWh. Con la contribución, cada kWh comprado a la red cuesta ${money(R.cuEff)}.`);
@@ -767,7 +798,9 @@ function render(){
   $('kPp').textContent=nf(R.Pp/1000,2)+' kWp';$('kNp').textContent=R.Np;$('kInv').textContent=mm(R.capex.totalCon);
   $('kAh').textContent=mm(R.anios[0].ahorro);$('kPb').textContent=R.payback!==null?nf(R.payback,1)+' años':'> 20 años';$('kTir').textContent=pct(R.tir,1);
   // consumo
-  $('tCons').innerHTML='<tr><th>Mes</th><th>kWh</th><th>Tarifa $/kWh (con contribución)</th><th>Costo</th></tr>'+R.cons.map((m,i)=>`<tr><td><input type="month" data-c="${i}" data-f="mes" value="${esc(m.mes)}" style="max-width:170px;text-align:left"></td><td><input type="number" data-c="${i}" data-f="kwh" value="${esc(m.kwh)}"></td><td>${nf(R.cuEff,2)}</td><td>${money(m.costo)}</td></tr>`).join('')+`<tr class="cat"><td>Últimos 12 meses</td><td>${nf(R.consAnual)}</td><td></td><td>${money(R.costoAnual)}</td></tr>`;
+  const F=S.facts;
+  $('tCons').innerHTML=`<tr><th>Mes</th>${F.map((f,i)=>`<th${i==S.act?' style="color:var(--co2)"':''}>${esc(f.nic?'NIC '+f.nic:f.nombre||'Factura '+(i+1))}</th>`).join('')}${F.length>1?'<th>Total kWh</th>':''}<th>Costo</th></tr>`+R.cons.map(m=>`<tr><td>${esc(m.mes)}</td>${F.map((f,i)=>`<td><input type="number" data-fb="${i}" data-mes="${esc(m.mes)}" value="${+f.cons[m.mes]>0?+f.cons[m.mes]:''}" placeholder="${nf(f._prom)}"></td>`).join('')}${F.length>1?`<td><b>${nf(m.kwh)}</b></td>`:''}<td>${money(m.costo)}</td></tr>`).join('')+`<tr class="cat"><td>Últimos 12 meses</td>${F.map(f=>`<td>${nf(R.meses.slice(-12).reduce((a,m)=>a+(+f.cons[m]>0?+f.cons[m]:f._prom),0))}</td>`).join('')}${F.length>1?`<td>${nf(R.consAnual)}</td>`:''}<td>${money(R.costoAnual)}</td></tr>`;
+  renderFacts();
   res('rCons',[[nf(R.prom)+' kWh','Promedio mensual ('+Math.min(+S.dim.nMeses,R.cons.length)+' meses)'],[nf(R.diario,1)+' kWh','Promedio diario'],[money(R.costoAnual/12),'Costo mensual promedio'],[money(R.costoAnual),'Costo anual']]);
   // dim
   $('hspBox').innerHTML=MES.map((m,i)=>`<label style="text-align:center">${m}<input type="number" step="0.01" data-h="${i}" value="${S.dim.hsp[i]}"></label>`).join('');
@@ -809,7 +842,7 @@ function render(){
   R.flujo.forEach(x=>f+=`<tr><td>${x.y}</td><td>${money(x.ahorro)}</td><td>${money(x.op)}</td><td>${money(x.ben)}</td><td>${money(x.neto)}</td><td>${money(x.acum)}</td></tr>`);
   $('tEco').innerHTML=f;
   msgs();nav();drawAll();lista();
-  if(S.img.factura){$('imgFactura').src=S.img.factura;$('imgFactura').hidden=false}else $('imgFactura').hidden=true;
+  {const im=S.img[S.facts[S.act]?.id];if(im){$('imgFactura').src=im;$('imgFactura').hidden=false}else $('imgFactura').hidden=true}
   if(S.img.area){$('imgArea').src=S.img.area;$('imgArea').hidden=false}else $('imgArea').hidden=true;
   if(S.img.trafo){$('imgTrafo').src=S.img.trafo;$('imgTrafo').hidden=false}else $('imgTrafo').hidden=true;
 }
@@ -817,14 +850,119 @@ function res(id,arr){$(id).innerHTML=arr.map(([b,s])=>`<div><b>${esc(b)}</b><spa
 
 // tabla de consumos, HSP, CAPEX, PU: entradas especiales
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.c!==undefined){const m=S.cons[+t.dataset.c];m[t.dataset.f]=t.dataset.f==='kwh'?+t.value:t.value;update()}
+  if(t.dataset.fb!==undefined){const f=S.facts[+t.dataset.fb];if(t.value==='')delete f.cons[t.dataset.mes];else f.cons[t.dataset.mes]=+t.value;update()}
+  if(t.dataset.bf!==undefined){const f=S.facts[S.act];f[t.dataset.bf]=t.type==='number'?+t.value:t.value;update()}
+  if(t.id==='b_sel'){S.act=+t.value;update()}
+  if(t.dataset.ff!==undefined){const f=S.facts[+t.dataset.i];f[t.dataset.ff]=t.value;update()}
   if(t.dataset.h!==undefined){S.dim.hsp[+t.dataset.h]=+t.value;S.dim.hspFuente='Manual';update()}
   if(t.dataset.o!==undefined){const o=S.cap.ov[t.dataset.o]=S.cap.ov[t.dataset.o]||{};o[t.dataset.f]=t.value===''?undefined:+t.value;update()}
   if(t.dataset.pu!==undefined){const base=[...(S.cur.perfil==='Personalizada'&&S.cur.custom?S.cur.custom:(PERFILES[S.cur.perfil]||PERFILES[PERFIL_TIPO[S.cli.tipo]]))];base[+t.dataset.pu]=+t.value;S.cur.custom=base;S.cur.perfil='Personalizada';update()}
 });
-$('bAddMes').onclick=()=>{const l=S.cons.at(-1);let [y,m]=(l?.mes||'2026-00').split('-').map(Number);m++;if(m>12){m=1;y++}S.cons.push({mes:y+'-'+String(m).padStart(2,'0'),kwh:Math.round(R.prom)});update()};
-$('bDelMes').onclick=()=>{if(S.cons.length>1)S.cons.pop();update()};
-$('bPegar').onclick=()=>{const v=$('pegarCons').value.split(/[\s,;]+/).map(x=>+x.replace(/\./g,'')).filter(x=>x>0);if(!v.length)return;const fin=S.cons.at(-1)?.mes||'2026-12';let [y,m]=fin.split('-').map(Number);const out=[];for(let i=v.length-1;i>=0;i--){out.unshift({mes:y+'-'+String(m).padStart(2,'0'),kwh:v[i]});m--;if(m<1){m=12;y--}}S.cons=out;$('pegarCons').value='';update()};
+const sigMes=(m,d)=>{let [y,n]=m.split('-').map(Number);n+=d;while(n>12){n-=12;y++}while(n<1){n+=12;y--}return y+'-'+String(n).padStart(2,'0')};
+$('bAddMes').onclick=()=>{const ult=R.meses.at(-1)||'2026-00',m=sigMes(ult,1);const f=S.facts[S.act];f.cons[m]=Math.round(f._prom||R.prom);update()};
+$('bDelMes').onclick=()=>{const ult=R.meses.at(-1);if(!ult||R.meses.length<2)return;S.facts.forEach(f=>delete f.cons[ult]);update()};
+$('bPegar').onclick=()=>{const v=$('pegarCons').value.split(/[\s,;]+/).map(numCO).filter(x=>x>0);if(!v.length)return;const f=S.facts[S.act];let m=R.meses.at(-1)||'2026-12';const out={};for(let i=v.length-1;i>=0;i--){out[m]=v[i];m=sigMes(m,-1)}f.cons=out;$('pegarCons').value='';update()};
+
+/* ===================== LECTOR DE FACTURAS ===================== */
+function numCO(s){s=String(s||'').trim().replace(/\s|\$/g,'');if(!s)return NaN;
+  if(s.includes(',')&&s.includes('.'))s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(s.includes(','))s=/^\d{1,3}(,\d{3})+$/.test(s)?s.replace(/,/g,''):s.replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  return parseFloat(s)}
+const OPERADORES=[['Air-e',/air[\s-]?e\b|aire\s+s\.?a\.?s/i],['Afinia',/afinia|caribemar/i],['EPM',/\bepm\b|empresas\s+p[uú]blicas\s+de\s+medell/i],['Enel',/\benel\b|codensa/i],['Celsia',/celsia|epsa\b|cetsa/i],['ESSA',/\bessa\b|electrificadora\s+de\s+santander/i],['CENS',/\bcens\b|centrales\s+el[eé]ctricas\s+del\s+norte/i],['CHEC',/\bchec\b|central\s+hidroel[eé]ctrica\s+de\s+caldas/i],['EDEQ',/\bedeq\b/i],['Emcali',/emcali/i],['Electrohuila',/electrohuila/i],['EBSA',/\bebsa\b|empresa\s+de\s+energ[ií]a\s+de\s+boyac/i],['Cedenar',/cedenar/i],['Enerca',/enerca/i],['EMSA',/\bemsa\b|electrificadora\s+del\s+meta/i],['Vatia',/vatia/i],['Enerbit',/enerbit/i],['Electricaribe',/electricaribe/i],['Dispac',/dispac/i],['Electrocaquetá',/electrocaquet/i]];
+const MESES_RX={ene:1,jan:1,feb:2,mar:3,abr:4,apr:4,may:5,jun:6,jul:7,ago:8,aug:8,sep:9,set:9,oct:10,nov:11,dic:12,dec:12};
+function parseFactura(txt){
+  const t=String(txt||'').replace(/\u00a0/g,' '),r={cons:{},comps:{},avisos:[]};
+  for(const [n,rx] of OPERADORES)if(rx.test(t)){r.or=n;break}
+  let m=t.match(/\b(?:NIC|N\.?\s*I\.?\s*C\.?|NIU|N[uú]mero\s+(?:de\s+)?(?:cliente|cuenta|contrato|servicio)|C[oó]digo\s+(?:de\s+)?cliente|Cuenta\s+contrato|Contrato|Cuenta)\s*(?:No\.?|N[°º]|#)?\s*[:.]?\s*(\d[\d\s-]{4,14}\d)/i);
+  if(m)r.nic=m[1].replace(/\D/g,'');
+  m=t.match(/(?:Se[nñ]or(?:\(a\)|a|es)?|Suscriptor|Cliente|Nombre(?:\s+del\s+cliente)?)\s*[:.]?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ.\s]{4,60}?)(?:\s{2,}|\n|NIT|C\.?C\.?|Direcci)/);
+  if(m)r.nombre=m[1].trim().replace(/\s+/g,' ');
+  const comp=(k,rx)=>{const x=t.match(rx);if(x){const v=numCO(x[1]);if(v>=0&&v<2500)r.comps[k]=v}};
+  comp('G',/Generaci[oó]n\s*(?:\(G\))?\s*[:$]?\s*([\d.,]+)/i);comp('T',/Trans?misi[oó]n\s*(?:\(T\))?\s*[:$]?\s*([\d.,]+)/i);
+  comp('D',/Distribuci[oó]n\s*(?:\(D\))?\s*[:$]?\s*([\d.,]+)/i);comp('C',/Comercializaci[oó]n\s*(?:\(C\))?\s*[:$]?\s*([\d.,]+)/i);
+  comp('PR',/P[eé]rdidas\s*(?:\(PR\))?\s*[:$]?\s*([\d.,]+)/i);comp('R',/Restricciones\s*(?:\(R\))?\s*[:$]?\s*([\d.,]+)/i);
+  const cand=[/\bCU\s*(?!\+)[:=]?\s*\$?\s*([\d.,]+)/i,/Costo\s+unitario[^\d\n]{0,40}([\d.,]+)/i,/Valor\s+(?:del\s+)?kWh[^\d\n]{0,25}([\d.,]+)/i,/Tarifa[^\d\n]{0,30}([\d.,]+)\s*\$?\s*\/?\s*kWh/i];
+  for(const rx of cand){const x=t.match(rx);if(x){const v=numCO(x[1]);if(v>300&&v<2500){r.cu=v;break}}}
+  const suma=['G','T','D','C','PR','R'].reduce((a,k)=>a+(r.comps[k]||0),0);
+  if(!r.cu&&Object.keys(r.comps).length>=4&&suma>300){r.cu=+suma.toFixed(4);r.avisos.push('CU calculado como suma de componentes')}
+  if(r.cu&&Object.keys(r.comps).length>=5&&Math.abs(suma-r.cu)/r.cu>0.03)r.avisos.push(`los componentes suman ${nf(suma,2)} y el CU leído es ${nf(r.cu,2)}`);
+  if(r.comps.C)r.c=r.comps.C;
+  // periodo facturado
+  const fechas=[...t.matchAll(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})\b/g)].map(x=>({y:+x[3],m:+x[2]})).filter(x=>x.m>=1&&x.m<=12);
+  const mesAno=[...t.matchAll(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?[\s\/-]*(?:de\s+)?(20\d{2})\b/gi)].map(x=>({y:+x[2],m:MESES_RX[x[1].toLowerCase().slice(0,3)]}));
+  const hoy=new Date(),lim=hoy.getFullYear()*12+hoy.getMonth()+1;
+  const todas=[...fechas,...mesAno].filter(x=>x.y*12+x.m<=lim);
+  let per=null;const pm=t.match(/periodo[^\n]{0,80}/i);
+  if(pm){const f=[...pm[0].matchAll(/(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})/g)].at(-1);const g=pm[0].match(/(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?\s*(?:de\s+)?(20\d{2})/i);
+    if(f)per={y:+f[3],m:+f[2]};else if(g)per={y:+g[2],m:MESES_RX[g[1].toLowerCase().slice(0,3)]}}
+  if(!per&&todas.length){const freq={};todas.forEach(x=>{const k=x.y*12+x.m;freq[k]=(freq[k]||0)+1});per=Object.entries(freq).sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0];per={y:Math.floor((+per[0]-1)/12),m:(+per[0]-1)%12+1}}
+  if(per)r.periodo=per.y+'-'+String(per.m).padStart(2,'0');
+  // histórico de consumos: mes seguido de un número plausible (nunca un año)
+  const hist=[...t.matchAll(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic|jan|apr|aug|dec)[a-záéíóú]*\.?[\s\/-]*(?:(\d{2}|20\d{2})(?!\d)(?![.,]\d))?\s*[:\-]?\s*(\d{1,3}(?:[.,]\d{3})+|\d{2,6})(?![\d.,]*\d)\s*(?:kwh)?/gi)]
+    .map(x=>({mm:MESES_RX[x[1].toLowerCase().slice(0,3)],yr:x[2]?(x[2].length===2?2000+ +x[2]:+x[2]):null,v:numCO(x[3]),raw:x[3]}))
+    .filter(x=>x.v>=10&&x.v<200000&&!(x.v>=1990&&x.v<=2100&&!/[.,]/.test(x.raw)));
+  if(hist.length>=3){
+    let sube=0,baja=0;for(let i=1;i<hist.length;i++){const d=(hist[i].mm-hist[i-1].mm+12)%12;if(d===1)sube++;else if(d===11)baja++}
+    const lista=sube>=baja?[...hist].reverse():hist;
+    let y=per?per.y:hoy.getFullYear(),prevM=per?per.m+1:13;
+    for(const x of lista){let yy;if(x.yr)yy=x.yr;else{if(x.mm>=prevM)y--;yy=y}prevM=x.mm;y=yy;r.cons[yy+'-'+String(x.mm).padStart(2,'0')]=Math.round(x.v)}}
+  // consumo del periodo
+  m=t.match(/consumo\s*(?:del\s+periodo|facturado|activ[ao]|total|del\s+mes)?[^\d\n]{0,40}([\d.,]+)\s*kwh/i)||t.match(/([\d.,]+)\s*kwh/i);
+  if(m&&r.periodo){const v=numCO(m[1]);if(v>=10&&v<200000&&!r.cons[r.periodo])r.cons[r.periodo]=Math.round(v)}
+  r.ok=['or','nic','cu'].filter(k=>r[k]).length+(Object.keys(r.cons).length?1:0);
+  return r}
+function cargarLib(src){return new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('lib'));document.head.appendChild(s)})}
+async function textoPDF(file){await cargarLib('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
+  for(let p=1;p<=Math.min(pdf.numPages,6);p++){const pg=await pdf.getPage(p),c=await pg.getTextContent();let lastY=null;
+    for(const it of c.items){const y=Math.round(it.transform[5]);out+=(lastY!==null&&Math.abs(y-lastY)>3?'\n':' ')+it.str;lastY=y}out+='\n'}
+  return {txt:out,pdf}}
+async function ocr(blob,progreso){await cargarLib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+  const r=await Tesseract.recognize(blob,'spa',{logger:m=>{if(m.status==='recognizing text')progreso(Math.round(m.progress*100))}});return r.data.text}
+async function imgPDF(pdf){const pg=await pdf.getPage(1),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c}
+function miniatura(src){return new Promise(ok=>{const img=new Image();img.onload=()=>{const s=Math.min(1,1100/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.7))};img.onerror=()=>ok(null);img.src=src})}
+function integrar(p,nombreArch,thumb){
+  // une por NIC: si ya existe una factura con ese NIC, completa sus meses
+  let f=p.nic&&S.facts.find(x=>x.nic===p.nic);
+  const vacia=S.facts.length===1&&/ejemplo/i.test(S.facts[0].nombre);
+  if(!f){f=nuevaFact({nombre:p.nombre||nombreArch.replace(/\.[^.]+$/,''),nic:p.nic||''});if(vacia)S.facts=[f];else S.facts.push(f)}
+  Object.assign(f.cons,p.cons);
+  const nuevo=!f.periodo||(p.periodo&&p.periodo>=f.periodo);
+  if(p.or)f.or=p.or;if(p.cu&&nuevo){f.cu=p.cu;f.c=p.c||f.c;f.comps=p.comps;f.origen=`Factura ${p.or||''} ${p.periodo||''}`.replace(/\s+/g,' ').trim()}
+  if(p.periodo&&nuevo)f.periodo=p.periodo;if(p.nombre&&!f.nombre)f.nombre=p.nombre;
+  f.lectura=[`${Object.keys(p.cons).length} meses de consumo`,p.cu?`CU ${nf(p.cu,2)}`:'sin CU',p.or||'operador no identificado',...p.avisos].join(' · ');
+  if(thumb)S.img[f.id]=thumb;
+  S.act=S.facts.indexOf(f);return f}
+async function leerArchivos(files){
+  const info=$('lecInfo');let n=0;
+  for(const file of files){n++;info.textContent=`Leyendo ${n} de ${files.length}: ${file.name}…`;
+    try{let txt='',thumb=null;
+      if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){const {txt:t,pdf}=await textoPDF(file);txt=t;const cv=await imgPDF(pdf);thumb=await miniatura(cv.toDataURL('image/jpeg',0.8));
+        if(txt.replace(/\s/g,'').length<80){info.textContent=`${file.name}: el PDF es escaneado, aplicando OCR…`;txt=await ocr(cv,p=>info.textContent=`${file.name}: OCR ${p}%`)}}
+      else{const url=URL.createObjectURL(file);thumb=await miniatura(url);txt=await ocr(file,p=>info.textContent=`${file.name}: reconociendo texto ${p}%`)}
+      const p=parseFactura(txt);integrar(p,file.name,thumb);
+      if(p.ok<2)info.textContent=`${file.name}: leí poco (${p.ok} de 4 datos). Revisa y completa a mano.`}
+    catch(e){info.textContent=`No pude leer ${file.name} aquí (${e.message==='lib'?'no cargó el lector':'error de lectura'}). En GitHub Pages funciona; también puedes pegar su texto abajo.`;
+      const f=nuevaFact({nombre:file.name.replace(/\.[^.]+$/,'')});if(/^image/.test(file.type))S.img[f.id]=await miniatura(URL.createObjectURL(file));S.facts.push(f);S.act=S.facts.length-1}
+    update()}
+  if(!/No pude|leí poco/.test(info.textContent))info.textContent=`Listo: ${files.length} archivo(s) leído(s). Revisa cada factura abajo; el asistente marca lo que falte.`}
+$('fFacts').onchange=()=>{const fs=[...$('fFacts').files];if(fs.length)leerArchivos(fs).finally(()=>$('fFacts').value='')};
+$('bAddFact').onclick=()=>{S.facts.push(nuevaFact({nombre:'Factura '+(S.facts.length+1),cu:S.fac.cu,c:S.fac.c,origen:S.fac.origen}));S.act=S.facts.length-1;update()};
+$('bLeerTxt').onclick=()=>{const t=$('factTxt').value;if(!t.trim())return;const p=parseFactura(t);integrar(p,'Factura pegada');$('factTxt').value='';$('lecInfo').textContent=`Texto leído: ${S.facts[S.act].lectura}.`;update()};
+function renderFacts(){const F=S.facts;
+  $('factList').innerHTML=F.map((f,i)=>`<div class="msg ${i==S.act?'info':'ok'}" style="grid-template-columns:auto minmax(0,1fr)"><i>${i+1}</i><div class="grid" style="gap:8px">
+    <label>Nombre<input data-ff="nombre" data-i="${i}" value="${esc(f.nombre)}"></label><label>NIC<input data-ff="nic" data-i="${i}" value="${esc(f.nic)}"></label>
+    <label>Operador<input data-ff="or" data-i="${i}" value="${esc(f.or)}" list="dlOR"></label>
+    <div style="font-size:14px">CU <b>${nf(f.cu,2)}</b> · C <b>${nf(f.c,2)}</b><br>${Object.keys(f.cons).length} meses · prom. ${nf(f._prom)} kWh${f.lectura?`<br><span class="note">${esc(f.lectura)}</span>`:''}</div>
+    <div class="row" style="gap:6px"><button data-act="${i}"${i==S.act?' class="pri"':''}>${i==S.act?'Activa':'Activar'}</button>${F.length>1?`<button data-del="${i}">Quitar</button>`:''}</div></div></div>`).join('')+`<datalist id="dlOR">${OPERADORES.map(o=>`<option value="${o[0]}">`).join('')}</datalist>`;
+  $('b_sel').innerHTML=F.map((f,i)=>`<option value="${i}">${esc((f.or?f.or+' · ':'')+(f.nic?'NIC '+f.nic:f.nombre||'Factura '+(i+1)))}</option>`).join('');$('b_sel').value=S.act;
+  const a=F[S.act]||{};for(const k of['cu','c','origen'])if(document.activeElement!==$('b_'+k))$('b_'+k).value=a[k]??'';
+  res('rTar',[[nf(S.fac.cu,2),'CU del proyecto'+(F.length>1?' (ponderado)':'')],[nf(S.fac.c,2),'C del proyecto'],[money(R.cuEff),'kWh con contribución'],...Object.entries(a.comps||{}).map(([k,v])=>[nf(v,2),'Componente '+k+' (factura activa)'])])}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]'),d=e.target.closest('[data-del]');
+  if(a){S.act=+a.dataset.act;update()}
+  if(d){const i=+d.dataset.del;const f=S.facts[i];delete S.img[f.id];S.facts.splice(i,1);S.act=Math.min(S.act,S.facts.length-1);update()}});
 
 /* ===================== NASA POWER ===================== */
 function nasaUrl(){return `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${+S.cli.lon}&latitude=${+S.cli.lat}&format=JSON`}
@@ -849,7 +987,7 @@ function tarMes(){const T=tarifas(),o=T.operadores[+$('tOR').value||0],t=o?.tari
   $('tInfo').textContent=o&&!o.tarifas.length?`${o.nombre} todavía no tiene tarifas en la tabla. Agrégalas abajo con la publicación mensual del operador.`:''}
 $('tOR').onchange=tarNivel;$('tNivel').onchange=tarMes;
 $('bUsarTarifa').onclick=()=>{const T=tarifas(),o=T.operadores[+$('tOR').value],t=o?.tarifas[+$('tNivel').value],h=t?.historico.find(x=>x.mes===$('tMes').value);if(!h)return;
-  S.fac.cu=h.cu;let c=h.c;let nota='';if(!c){const prev=[...t.historico].reverse().find(x=>x.c);c=prev?.c??S.fac.c;nota=' (C del último mes con dato)'}S.fac.c=c;S.fac.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}${nota}`;update()};
+  const f=S.facts[S.act];f.cu=h.cu;let c=h.c;let nota='';if(!c){const prev=[...t.historico].reverse().find(x=>x.c);c=prev?.c??f.c;nota=' (C del último mes con dato)'}f.c=c;f.or=o.nombre;f.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}${nota}`;update()};
 $('bAddTarifa').onclick=()=>{const n={or:$('nOR').value.trim(),nivel:$('nNivel').value.trim()||'N1',prop:$('nProp').value.trim()||'OR propietario',mes:$('nMes').value,cu:+$('nCu').value,c:+$('nC').value||null};
   if(!n.or||!n.mes||!n.cu){$('tInfo').textContent='Para agregar: operador, mes y CU son obligatorios.';return}
   const loc=store.get('pv-tarifas-local')||[];loc.push(n);store.set('pv-tarifas-local',loc);tarUI();$('tInfo').textContent=`Agregado ${n.or} ${n.nivel} ${n.mes}.`};
@@ -864,7 +1002,7 @@ async function cargarDatos(){
 
 /* ===================== FOTOS ===================== */
 function foto(inp,key){$(inp).onchange=async()=>{const f=$(inp).files[0];if(!f)return;const img=new Image();img.src=URL.createObjectURL(f);await img.decode();const s=Math.min(1,1200/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.img[key]=c.toDataURL('image/jpeg',0.75);update()}}
-foto('fFactura','factura');foto('fArea','area');foto('fTrafo','trafo');
+foto('fArea','area');foto('fTrafo','trafo');
 
 /* ===================== GRÁFICAS ===================== */
 function bars(svg,labels,series,opt={}){
@@ -899,11 +1037,11 @@ new ResizeObserver(()=>drawAll()).observe(document.querySelector('.wrap'));
 function lista(){const L=store.get('pv-lista')||{};const sel=$('lista');const ops=Object.values(L).sort((a,b)=>b.t-a.t);
   sel.innerHTML='<option value="">Preventas guardadas ('+ops.length+')</option>'+ops.map(p=>`<option value="${esc(p.S.id)}"${p.S.id===S.id?' selected':''}>${esc(p.S.cli.nombre||'Sin nombre')} · ${new Date(p.t).toLocaleDateString('es-CO')}</option>`).join('')}
 $('bGuardar').onclick=()=>{const L=store.get('pv-lista')||{};L[S.id]={t:Date.now(),S};if(!store.set('pv-lista',L)){const S2={...S,img:{}};L[S.id]={t:Date.now(),S:S2};store.set('pv-lista',L);dlg('Guardado sin fotos','<p>El navegador no tiene espacio para las fotos. Se guardaron los datos. Exporta el .json para conservar todo.</p>')}else{$('bGuardar').textContent='Guardado ✓';setTimeout(()=>$('bGuardar').textContent='Guardar',1500)}lista()};
-$('lista').onchange=()=>{const L=store.get('pv-lista')||{};const p=L[$('lista').value];if(p){S=Object.assign(defaults(),JSON.parse(JSON.stringify(p.S)));update()}};
-$('bNuevo').onclick=()=>{S=defaults();S.cons=S.cons.map(m=>({...m}));update();show(0)};
+$('lista').onchange=()=>{const L=store.get('pv-lista')||{};const p=L[$('lista').value];if(p){S=Object.assign(defaults(),JSON.parse(JSON.stringify(p.S)));migrar();update()}};
+$('bNuevo').onclick=()=>{S=defaults();update();show(0)};
 function resumen(){const a=R.anios[0];return [
  `PREVENTA SOLAR · ${S.cli.nombre||'Cliente'} · NIC ${S.cli.nic||'—'}`,`${S.cli.ciudad} · ${S.cli.dir||''}`,'',
- `Consumo promedio: ${nf(R.prom)} kWh/mes · costo anual actual ${money(R.costoAnual)}`,`Tarifa: CU ${nf(S.fac.cu,2)} $/kWh · C ${nf(S.fac.c,2)} · ${S.fac.origen}`,'',
+ `Facturas: ${S.facts.map(f=>(f.or?f.or+' ':'')+(f.nic?'NIC '+f.nic:f.nombre)).join(' · ')}`,`Consumo promedio: ${nf(R.prom)} kWh/mes · costo anual actual ${money(R.costoAnual)}`,`Tarifa: CU ${nf(S.fac.cu,2)} $/kWh · C ${nf(S.fac.c,2)} · ${S.fac.origen}`,'',
  `Sistema: ${S.inv.tipo==='ongrid'?'On-grid':S.inv.tipo==='hibrido'?'Híbrido':'Off-grid'} ${S.inv.fase}`,`Potencia pico: ${nf(R.Pp/1000,2)} kWp · ${R.Np} paneles de ${S.dim.panelW} W`,
  `Inversor: ${R.qty} × ${R.inv?.modelo||'—'}`,R.nBat?`Baterías: ${R.nBat} × ${R.bat.modelo}`:'',`Área requerida: ${nf(R.areaReq,1)} m²`,'',
  `Inversión sin IVA: ${money(R.capex.totalSin)}`,`IVA: ${money(R.capex.iva)}`,`Inversión con IVA: ${money(R.capex.totalCon)} (${money(R.capex.porWp)}/Wp)`,'',
@@ -914,12 +1052,12 @@ $('bImprimir').onclick=()=>{try{window.print()}catch(e){}};
 function bajar(nombre,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 const nombreArch=ext=>('Preventa '+(S.cli.nombre||'cliente')).replace(/[^\p{L}\p{N} _-]/gu,'').trim()+'.'+ext;
 $('bExpJson').onclick=()=>bajar(nombreArch('json'),new Blob([JSON.stringify(S)],{type:'application/json'}));
-$('fImp').onchange=async()=>{try{const j=JSON.parse(await $('fImp').files[0].text());S=Object.assign(defaults(),j);update();show(0)}catch(e){dlg('No se pudo importar','<p>El archivo no es una preventa válida.</p>')}};
+$('fImp').onchange=async()=>{try{const j=JSON.parse(await $('fImp').files[0].text());S=Object.assign(defaults(),j);migrar();update();show(0)}catch(e){dlg('No se pudo importar','<p>El archivo no es una preventa válida.</p>')}};
 $('bExcel').onclick=async()=>{$('envioNota').textContent='Preparando Excel…';
   try{if(!window.XLSX)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
   const wb=XLSX.utils.book_new(),ad=(n,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),n);
   ad('Resumen',resumen().split('\n').map(l=>[l]));
-  ad('Consumos',[['Mes','kWh','Tarifa con contribución','Costo'],...R.cons.map(m=>[m.mes,+m.kwh,R.cuEff,m.costo])]);
+  ad('Consumos',[['Mes',...S.facts.map(f=>f.nic?'NIC '+f.nic:f.nombre),'Total kWh','Costo'],...R.cons.map(m=>[m.mes,...S.facts.map(f=>+f.cons[m.mes]||''),m.kwh,m.costo])]);ad('Facturas',[['Factura','NIC','Operador','CU','C','Origen'],...S.facts.map(f=>[f.nombre,f.nic,f.or,f.cu,f.c,f.origen])]);
   ad('Calculos',[['Concepto','Valor'],['Promedio mensual kWh',R.prom],['Promedio diario kWh',R.diario],['Límite de producción',+S.dim.limite],['Energía diaria Ed kWh',R.Ed],['HSP promedio',R.hspProm],['PR',+S.dim.pr],['Potencia requerida W',R.PpReq],['Panel W',+S.dim.panelW],['Paneles',R.Np],['Potencia pico W',R.Pp],['Inversor',R.inv?.modelo],['Cantidad inversores',R.qty],['Relación DC/AC',R.dcac],['Baterías',R.nBat],['Área m²',R.areaReq],...MES.map((m,i)=>['HSP '+m,S.dim.hsp[i]])]);
   ad('Capex',[['Categoría','Ítem','Un','Cantidad','Costo unitario','IVA','Costo total','Venta sin IVA','Venta con IVA'],...R.capex.cats.flatMap(c=>c.rows.map(r=>[c.nom,r.d,r.u,r.q,r.cu,r.iva==='aiu'?'AIU':r.iva,r.ct,r.pv,r.pvI])),...R.capex.extra.map(e=>['',e.d,'%','','','',e.ct,e.pv,e.pvI]),['','Total','','','','',R.capex.costo,R.capex.totalSin,R.capex.totalCon]]);
   ad('Produccion',[['Año','Producción kWh','Consumo kWh','Autoconsumo','Importación','Excedentes','Exc T1','Exc T2','Costo sin planta','Costo con planta','Ahorro'],...R.anios.map(a=>[a.y,a.prod,a.cons,a.auto,a.imp,a.exc,a.t1,a.t2,a.base,a.solar,a.ahorro])]);
