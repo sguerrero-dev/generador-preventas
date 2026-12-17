@@ -1,0 +1,366 @@
+{
+ "_nota": "Catálogo de equipos con el precio de costo más reciente de las cotizaciones de Energía & Movilidad (carpeta ESF). 'costo' en COP; si solo hay precio en dólares se usa 'usd' × TRM. 'cot' y 'fecha' indican la cotización de origen. Actualice aquí cuando llegue una cotización nueva.",
+ "paneles": [
+  {
+   "modelo": "Panel solar 700 W",
+   "w": 700,
+   "area": 2.5,
+   "voc": 49.72,
+   "costo": 357700,
+   "cot": "Proyecto Aguamarina",
+   "fecha": "2025"
+  },
+  {
+   "modelo": "Panel solar 710 W",
+   "w": 710,
+   "area": 2.5,
+   "voc": 49.72,
+   "costo": 390500,
+   "cot": "Proyecto M. I. Manotas",
+   "fecha": "2026"
+  },
+  {
+   "modelo": "JA Solar JAM66D45LB 620 W bifacial tipo N",
+   "w": 620,
+   "area": 2.6,
+   "voc": 48.0,
+   "usd": 77.5,
+   "cot": "Lista de precios E&M",
+   "fecha": "2025-10"
+  }
+ ],
+ "inversores": [
+  {
+   "modelo": "GoodWe GW5K-DNS-G40 · on-grid 5 kW 220/230 Vac (2 hilos)",
+   "tipo": "ongrid",
+   "fase": "bifasico",
+   "kw": 5,
+   "mppt": 2,
+   "strings": 1,
+   "bat": "",
+   "costo": 1280645,
+   "cot": "S34528",
+   "fecha": "2026-03"
+  },
+  {
+   "modelo": "GoodWe GW6K-DNS-G40 · on-grid 6 kW 220/230 Vac (2 hilos)",
+   "tipo": "ongrid",
+   "fase": "bifasico",
+   "kw": 6,
+   "mppt": 2,
+   "strings": 1,
+   "bat": "",
+   "costo": 1320201,
+   "cot": "S34528",
+   "fecha": "2026-03"
+  },
+  {
+   "modelo": "GoodWe GW8.5K-MS-G40 · on-grid 8,5 kW 220/230 Vac (2 hilos)",
+   "tipo": "ongrid",
+   "fase": "bifasico",
+   "kw": 8.5,
+   "mppt": 3,
+   "strings": 1,
+   "bat": "",
+   "usd": 567.42,
+   "cot": "S42892",
+   "fecha": "2026-11"
+  },
+  {
+   "modelo": "GoodWe GW10K-MS-G40 · on-grid 10 kW 220/230 Vac (2 hilos)",
+   "tipo": "ongrid",
+   "fase": "bifasico",
+   "kw": 10,
+   "mppt": 3,
+   "strings": 1,
+   "bat": "",
+   "costo": 1861491,
+   "cot": "E&M oct-2026",
+   "fecha": "2026-10"
+  },
+  {
+   "modelo": "GoodWe GW12KLV-SDT-C30 · on-grid trifásico 12 kW 208/220 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 12,
+   "mppt": 2,
+   "strings": 2,
+   "bat": "",
+   "costo": 2481134,
+   "cot": "S41342",
+   "fecha": "2026-10"
+  },
+  {
+   "modelo": "GoodWe GW17KLV-SDT-C30 · on-grid trifásico 17 kW 208/220 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 17,
+   "mppt": 2,
+   "strings": 2,
+   "bat": "",
+   "costo": 2755507,
+   "cot": "S40341",
+   "fecha": "2026-09"
+  },
+  {
+   "modelo": "GoodWe GW23KLV-SDT-BR30 · on-grid trifásico 23 kW 208/220 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 23,
+   "mppt": 3,
+   "strings": 2,
+   "bat": "",
+   "costo": 3620658,
+   "cot": "S40341",
+   "fecha": "2026-09"
+  },
+  {
+   "modelo": "GoodWe GW35KLS-MT · on-grid trifásico 35 kW 208-240 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 35,
+   "mppt": 3,
+   "strings": 3,
+   "bat": "",
+   "costo": 6194483,
+   "cot": "S40341",
+   "fecha": "2026-09"
+  },
+  {
+   "modelo": "GoodWe GW50K-SMT-L-G10 · on-grid trifásico 50 kW 208-240 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 50,
+   "mppt": 5,
+   "strings": 2,
+   "bat": "",
+   "costo": 8715692,
+   "cot": "S43896",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe GW75K-GT-LV-G10 · on-grid trifásico 75 kW 208/220 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 75,
+   "mppt": 6,
+   "strings": 2,
+   "bat": "",
+   "costo": 10277997,
+   "cot": "S40341",
+   "fecha": "2026-09"
+  },
+  {
+   "modelo": "GoodWe GW100K-GT-L-G10 · on-grid trifásico 100 kW 208-240 V",
+   "tipo": "ongrid",
+   "fase": "trifasico",
+   "kw": 100,
+   "mppt": 10,
+   "strings": 2,
+   "bat": "",
+   "costo": 12406269,
+   "cot": "S40341",
+   "fecha": "2026-09"
+  },
+  {
+   "modelo": "GoodWe GW5K-ES-LD-G10 · híbrido split phase 5 kW",
+   "tipo": "hibrido",
+   "fase": "bifasico",
+   "kw": 5,
+   "mppt": 2,
+   "strings": 1,
+   "bat": "lv",
+   "usd": 1265.79,
+   "cot": "S39141",
+   "fecha": "2026-08"
+  },
+  {
+   "modelo": "GoodWe GW7.5K-ES-LD-G10 · híbrido split phase 7,5 kW",
+   "tipo": "hibrido",
+   "fase": "bifasico",
+   "kw": 7.5,
+   "mppt": 2,
+   "strings": 1,
+   "bat": "lv",
+   "usd": 1347.46,
+   "cot": "S39141",
+   "fecha": "2026-08"
+  },
+  {
+   "modelo": "GoodWe GW10K-ES-LD-G10 · híbrido split phase 10 kW 220/110 Vac",
+   "tipo": "hibrido",
+   "fase": "bifasico",
+   "kw": 10,
+   "mppt": 2,
+   "strings": 2,
+   "bat": "lv",
+   "costo": 4576619,
+   "cot": "E&M nov-2026",
+   "fecha": "2026-11"
+  },
+  {
+   "modelo": "GoodWe GW12K-ET-LL-G10 · híbrido trifásico LV 12 kW 208/220 V",
+   "tipo": "hibrido",
+   "fase": "trifasico",
+   "kw": 12,
+   "mppt": 2,
+   "strings": 2,
+   "bat": "lv",
+   "costo": 6779930,
+   "cot": "S43260",
+   "fecha": "2026-11"
+  },
+  {
+   "modelo": "GoodWe GW50K-ET-L-G10 · híbrido trifásico HV 50 kW 220 Vac (requiere STS para respaldo)",
+   "tipo": "hibrido",
+   "fase": "trifasico",
+   "kw": 50,
+   "mppt": 4,
+   "strings": 2,
+   "bat": "hv",
+   "usd": 4202.8,
+   "sts": true,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  }
+ ],
+ "baterias": [
+  {
+   "modelo": "GoodWe GW14.3-BAT-LV-G10 · LFP 51,2 Vdc 280 Ah",
+   "kwh": 14.336,
+   "v": "lv",
+   "costo": 6666830,
+   "cot": "S33397",
+   "fecha": "2026-01"
+  },
+  {
+   "modelo": "GoodWe GW16.1-BAT-LV-G10 · LFP 51,2 Vdc 314 Ah",
+   "kwh": 16.1,
+   "v": "lv",
+   "costo": 8140814,
+   "cot": "S43993",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe Lynx Home A LX A5.0-30 · LFP 5 kWh",
+   "kwh": 5.0,
+   "v": "lv",
+   "usd": 1050.19,
+   "cot": "S39141",
+   "fecha": "2026-08"
+  },
+  {
+   "modelo": "GoodWe Lynx Home U LX U5.0-30 · LFP 5 kWh",
+   "kwh": 5.0,
+   "v": "lv",
+   "usd": 1327.74,
+   "cot": "S39141",
+   "fecha": "2026-08"
+  },
+  {
+   "modelo": "GoodWe GW35.8-BAT-I-G10 · HV 35,8 kWh (7 packs + PCU)",
+   "kwh": 35.8,
+   "v": "hv",
+   "usd": 7823.68,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe GW40.9-BAT-I-G10 · HV 40,9 kWh (8 packs + PCU)",
+   "kwh": 40.9,
+   "v": "hv",
+   "usd": 8815.81,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe GW46.0-BAT-I-G10 · HV 46 kWh (9 packs + PCU)",
+   "kwh": 46.0,
+   "v": "hv",
+   "usd": 9807.94,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe GW51.2-BAT-I-G10 · HV 51,2 kWh (10 packs + PCU)",
+   "kwh": 51.2,
+   "v": "hv",
+   "usd": 10800.06,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  },
+  {
+   "modelo": "GoodWe GW102.4-BAT-AC-G10 · sistema HV 102,4 kWh",
+   "kwh": 102.4,
+   "v": "hv",
+   "usd": 26553.59,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  }
+ ],
+ "referencias": [
+  {
+   "proyecto": "Miguel Char · Aguamarina (híbrido GoodWe)",
+   "wp": 16800,
+   "sinIva": 83208392,
+   "conIva": 91750740
+  },
+  {
+   "proyecto": "María Isabel Manotas (híbrido)",
+   "wp": 14910,
+   "sinIva": 58177410,
+   "conIva": 63466712
+  },
+  {
+   "proyecto": "María Isabel Manotas (on-grid GoodWe)",
+   "wp": 35500,
+   "sinIva": 96099462,
+   "conIva": 102881034
+  },
+  {
+   "proyecto": "María Isabel Manotas (on-grid SolarEdge)",
+   "wp": 35500,
+   "sinIva": 125217360,
+   "conIva": 132621235
+  }
+ ],
+ "trm": 3450,
+ "_trm_nota": "TRM de referencia implícita en cotizaciones nov-dic 2026 (mismos equipos cotizados en COP y en USD). Ajústela en la app.",
+ "accesorios": {
+  "smart_bi": {
+   "modelo": "Smart meter GoodWe GM330 (sin CTs) + 2 CT 250:5 A",
+   "costo": 729771,
+   "iva": 0.19,
+   "cot": "S40341 / S35689",
+   "fecha": "2026-09"
+  },
+  "smart_tri": {
+   "modelo": "Smart meter GoodWe GMK330 con CTs 200 A",
+   "costo": 433860,
+   "iva": 0,
+   "cot": "S41342",
+   "fecha": "2026-10"
+  },
+  "sec1000": {
+   "modelo": "GoodWe SEC1000 · control para varios inversores trifásicos",
+   "costo": 1362066,
+   "iva": 0,
+   "cot": "S43896",
+   "fecha": "2026-12"
+  },
+  "sts": {
+   "modelo": "GoodWe GW125K-STS-G10 · switch de transferencia estática",
+   "usd": 1091.2,
+   "iva": 0,
+   "cot": "S43892",
+   "fecha": "2026-12"
+  },
+  "ezlink": {
+   "modelo": "GoodWe EZLink3000",
+   "usd": 69.12,
+   "iva": 0.19,
+   "cot": "S36371",
+   "fecha": "2026-05"
+  }
+ }
+}

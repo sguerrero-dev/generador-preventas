@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de preventas solares</title>
+<meta name="claude:search" content="Herramienta para armar la preventa de un sistema solar fotovoltaico paso a paso: factura, tarifa del operador de red, consumos, dimensionamiento con horas sol pico de la NASA, inversor, baterías, área, transformador, CAPEX, producción a 20 años, curva de carga y liquidación. Un asistente técnico revisa cada paso y explica sus recomendaciones. Se ve como una ficha técnica de ingeniería con franja azul cobalto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mut:light-dark(#545b70,#9aa3bd);--pale:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf0,#262f4d);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);--sun:#ffb000;--ok:light-dark(#0a7a3d,#4fd08a);--warn:light-dark(#a35a00,#ffb547);--bad:light-dark(#c0261b,#ff7b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.08;margin:0}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--co2);outline-offset:1px}
+button{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--co2);background:transparent;color:var(--co2);font-weight:600;cursor:pointer}
+button.pri{background:var(--co);color:#fff;border-color:var(--co)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+@media print{nav,.noprint,.top button{display:none!important}main{display:block}.step{display:block!important;break-inside:avoid}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--co);color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(22px,3vw,30px)}
+.top small{display:block;opacity:.85;font-size:14px}
+.top .act{display:flex;flex-wrap:wrap;gap:8px}
+.top button{border-color:#fff;color:#fff}
+.top button.pri{background:#fff;color:var(--co)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-bottom:1px solid var(--line);background:var(--pale)}
+.kpis div{padding:12px clamp(16px,2vw,24px);border-right:1px solid var(--line)}
+.kpis b{display:block;font:600 clamp(20px,2.4vw,28px)/1.1 "Space Grotesk",sans-serif}
+.kpis span{font-size:13px;color:var(--mut)}
+</style>
+<header class="top">
+  <div><h1>Generador de preventas solares</h1><small id="hdrCliente">Nueva preventa</small></div>
+  <div class="act noprint">
+    <select id="lista" aria-label="Preventas guardadas" style="width:auto;min-width:180px;color:#0b0d14;background:#fff"></select>
+    <button id="bNuevo">Nueva</button>
+    <button id="bGuardar" class="pri">Guardar</button>
+  </div>
+</header>
+<section class="kpis" aria-label="Indicadores">
+  <div><b id="kPp">–</b><span>Potencia pico</span></div>
+  <div><b id="kNp">–</b><span>Paneles</span></div>
+  <div><b id="kInv">–</b><span>Inversión con IVA</span></div>
+  <div><b id="kAh">–</b><span>Ahorro año 1</span></div>
+  <div><b id="kPb">–</b><span>Retorno simple</span></div>
+  <div><b id="kTir">–</b><span>TIR a 20 años</span></div>
+</section>
+
+<style>
+main{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1400px;margin:0 auto}
+nav{border-right:1px solid var(--line);padding:16px 0;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+nav a{display:flex;gap:10px;align-items:center;padding:9px 18px;color:var(--ink);text-decoration:none;font-size:15px;min-height:44px}
+nav a i{font-style:normal;font:600 13px "Space Grotesk";width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);flex:none}
+nav a.on{background:var(--pale);color:var(--co2);font-weight:600}
+nav a.on i{background:var(--co);color:#fff;border-color:var(--co)}
+nav a .st{margin-left:auto;width:8px;height:8px;border-radius:50%;flex:none}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}nav{position:static;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0;max-height:none}nav a{flex:none;padding:8px 12px}nav a span.t{display:none}nav a.on span.t{display:inline}}
+.wrap{padding:clamp(16px,3vw,32px);display:grid;gap:22px}
+.step{display:none;gap:20px}
+.step.on{display:grid}
+.step>h2{font-size:clamp(28px,3.4vw,40px)}
+.lead{color:var(--mut);max-width:70ch;margin:-8px 0 0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+label>span.u{font-size:12px}
+.panel{border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;gap:12px}
+.panel h3{font-size:19px}
+.how{background:var(--pale);border-left:4px solid var(--co);padding:12px 16px;border-radius:0 8px 8px 0;font-size:15px}
+.how b{font-family:"Space Grotesk"}
+.how ol{margin:6px 0 0;padding-left:20px}
+.how code{font-size:14px}
+.big{font:600 clamp(26px,3vw,36px)/1.1 "Space Grotesk",sans-serif}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.res div{background:var(--bg);padding:12px 14px}
+.res b{display:block;font:600 22px/1.15 "Space Grotesk"}
+.res span{font-size:13px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td input{min-height:36px;padding:5px 6px;text-align:right;max-width:130px}
+tr.cat td{background:var(--pale);font-weight:600}
+.chart{width:100%;height:260px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>*{flex:1 1 180px}
+.row>button{flex:0 0 auto}
+.foto{display:grid;gap:8px}
+.foto img{max-width:100%;max-height:320px;border-radius:6px;border:1px solid var(--line);object-fit:contain;background:var(--pale)}
+.ia{display:grid;gap:8px}
+.msg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:15px}
+.msg i{font-style:normal;font:700 13px "Space Grotesk";width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.msg.ok i{background:var(--ok)}.msg.warn i{background:var(--warn)}.msg.bad i{background:var(--bad)}.msg.info i{background:var(--co)}
+.msg button{min-height:36px;margin-top:6px;font-size:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--pale);font-size:13px;color:var(--co2);font-weight:600}
+.nav2{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:16px}
+.note{font-size:13px;color:var(--mut)}
+textarea{min-height:90px}
+.hour{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.hour input{padding:4px;min-height:36px;font-size:14px;text-align:center}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:9}
+.dlg.on{display:grid}
+.dlg>div{background:var(--bg);border-radius:10px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:20px;display:grid;gap:12px}
+</style>
+<main>
+<nav id="nav" class="noprint"></nav>
+<div class="wrap">
+
+<section class="step" id="s-cliente" data-t="Cliente y factura">
+  <h2>Cliente y factura</h2>
+  <p class="lead">Arranca la preventa con los datos del cliente y la foto de la factura. La factura es la fuente de los consumos y de la tarifa.</p>
+  <div class="grid">
+    <label>Nombre del cliente<input id="cli.nombre" data-k="cli.nombre"></label>
+    <label>NIC / cuenta<input id="cli.nic" data-k="cli.nic"></label>
+    <label>Tipo de cliente<select id="cli.tipo" data-k="cli.tipo"><option>Residencial</option><option>Comercial</option><option>Oficina</option><option>Industrial</option></select></label>
+    <label>Estrato / uso (contribución)<select id="fac.contribSel" data-k="fac.contribSel">
+      <option value="0.2">Estrato 5 y 6 · 20%</option><option value="0.2">Comercial · 20%</option><option value="0.2">Industrial · 20%</option><option value="0">Estrato 4 · 0%</option><option value="-0.15">Estrato 3 · subsidio</option><option value="0">Exento</option></select></label>
+  </div>
+  <div class="grid">
+    <label>Ciudad<select id="cli.ciudad" data-k="cli.ciudad"></select></label>
+    <label>Dirección<input id="cli.dir" data-k="cli.dir"></label>
+    <label>Latitud<input id="cli.lat" data-k="cli.lat" type="number" step="0.0001"></label>
+    <label>Longitud<input id="cli.lon" data-k="cli.lon" type="number" step="0.0001"></label>
+  </div>
+  <div class="panel foto">
+    <h3>Factura</h3>
+    <input type="file" id="fFactura" accept="image/*" aria-label="Foto de la factura">
+    <img id="imgFactura" alt="Factura cargada" hidden>
+    <p class="note">La foto queda guardada con la preventa en este navegador. Con ella a la vista, transcribe consumos (paso 3) y los componentes de la tarifa (paso 2).</p>
+  </div>
+  <div class="how"><b>Cómo funciona.</b> La ciudad fija latitud y longitud, que luego se usan para pedir a la NASA las horas sol pico del sitio. El estrato o uso define la contribución: la hoja <i>Datos 2</i> multiplicaba el costo por 1,2, que es el 20% de contribución de estratos 5 y 6, comercial e industrial.</div>
+  <div class="ia" data-ia="cliente"></div>
+</section>
+
+<section class="step" id="s-tarifa" data-t="Tarifa del operador">
+  <h2>Tarifa del operador de red</h2>
+  <p class="lead">Busca el operador (Air-e, Afinia, Vatia…), el nivel de tensión y la propiedad de los activos. La tarifa elegida pasa al costo de la energía.</p>
+  <div class="grid">
+    <label>Operador de red<select id="tOR"></select></label>
+    <label>Nivel y propiedad<select id="tNivel"></select></label>
+    <label>Mes publicado<select id="tMes"></select></label>
+  </div>
+  <div class="row"><button id="bUsarTarifa" class="pri">Usar esta tarifa</button><span class="note" id="tInfo"></span></div>
+  <div class="panel">
+    <h3>Tarifa aplicada a la preventa</h3>
+    <div class="grid">
+      <label>CU · costo unitario ($/kWh)<input id="fac.cu" data-k="fac.cu" type="number" step="0.0001"></label>
+      <label>C · comercialización ($/kWh)<input id="fac.c" data-k="fac.c" type="number" step="0.0001"></label>
+      <label>Contribución<input id="fac.contrib" data-k="fac.contrib" type="number" step="0.01"></label>
+      <label>Precio de bolsa ($/kWh)<input id="fac.bolsa" data-k="fac.bolsa" type="number"></label>
+      <label>Origen<input id="fac.origen" data-k="fac.origen"></label>
+    </div>
+    <p class="note">Si la factura trae CU distinto al publicado, escribe el de la factura: manda sobre la tabla. Componentes de referencia en la factura: G + T + R + PR + D + C = CU.</p>
+  </div>
+  <details class="panel noprint"><summary><b>Editar tabla de tarifas</b> · agregar mes u operador</summary>
+    <div class="grid">
+      <label>Operador<input id="nOR" placeholder="Afinia"></label>
+      <label>Nivel<input id="nNivel" placeholder="N1"></label>
+      <label>Propiedad<input id="nProp" placeholder="OR propietario"></label>
+      <label>Mes<input id="nMes" type="month"></label>
+      <label>CU<input id="nCu" type="number" step="0.0001"></label>
+      <label>C<input id="nC" type="number" step="0.0001"></label>
+    </div>
+    <div class="row"><button id="bAddTarifa">Agregar a la tabla</button><button id="bExpTarifas">Copiar tarifas.json</button></div>
+    <label>Fuente de tarifas (URL de JSON: archivo del repositorio, blob de Azure o API)<input id="cfgUrl" placeholder="data/tarifas.json"></label>
+    <p class="note">Las tarifas que agregas aquí quedan en este navegador. Para que todo el equipo las vea, pega el JSON copiado en <code>data/tarifas.json</code> del repositorio, o publica el archivo en Azure y pon su URL arriba.</p>
+  </details>
+  <div class="how"><b>Cómo funciona.</b> La tabla se lee por nombre (operador → nivel → propiedad → mes), no por posición de celda. Por defecto toma el mes más reciente. CU es lo que paga el kWh consumido de la red y C es lo que se paga por los excedentes tipo 1 que se cruzan con la importación (CREG 174).</div>
+  <div class="ia" data-ia="tarifa"></div>
+</section>
+
+<section class="step" id="s-consumo" data-t="Consumos y costo">
+  <h2>Consumos y costo de energía</h2>
+  <p class="lead">Llena los consumos mensuales de la factura. Cada mes se multiplica por la tarifa y la contribución para sacar su costo, y la suma da el costo anual.</p>
+  <div class="row noprint"><button id="bAddMes">Agregar mes</button><button id="bDelMes">Quitar último</button><label>Pegar consumos (separados por espacio o coma)<input id="pegarCons" placeholder="347 233 376 444 …"></label><button id="bPegar">Aplicar</button></div>
+  <div class="scroll"><table id="tCons"></table></div>
+  <div class="panel"><h3>Consumo vs costo mensual</h3><div class="legend"><span><i style="background:var(--co)"></i>Consumo kWh</span><span><i style="background:var(--sun)"></i>Costo $</span></div><svg class="chart" id="chCons"></svg></div>
+  <div class="res" id="rCons"></div>
+  <div class="how"><b>Cómo funciona.</b> <code>Costo mes = kWh × CU × (1 + contribución)</code>. El costo anual suma los últimos 12 meses. Igual que la fila "Costo energía" de <i>Datos 2</i>, pero sin depender de la columna.</div>
+  <div class="ia" data-ia="consumo"></div>
+</section>
+
+<section class="step" id="s-dim" data-t="Dimensionamiento">
+  <h2>Dimensionamiento de la planta</h2>
+  <p class="lead">Define cuántos meses promediar, el límite de producción y el panel. De ahí sale la energía diaria que debe producir la planta, el número de paneles y la potencia pico.</p>
+  <div class="grid">
+    <label>Meses para el promedio<input id="dim.nMeses" data-k="dim.nMeses" type="number" min="1" max="36"></label>
+    <label>Límite de producción (% del consumo)<input id="dim.limite" data-k="dim.limite" type="number" step="0.05"></label>
+    <label>Performance ratio (PR)<input id="dim.pr" data-k="dim.pr" type="number" step="0.01"></label>
+    <label>Panel<select id="dim.panel" data-k="dim.panel"></select></label>
+    <label>Potencia del panel (W)<input id="dim.panelW" data-k="dim.panelW" type="number"></label>
+    <label>Área por panel (m²)<input id="dim.panelArea" data-k="dim.panelArea" type="number" step="0.01"></label>
+  </div>
+  <div class="panel">
+    <h3>Horas sol pico · NASA POWER</h3>
+    <div class="row noprint"><button id="bNasa" class="pri">Consultar NASA para estas coordenadas</button><span class="note" id="nasaInfo"></span></div>
+    <div class="hour" id="hspBox"></div>
+    <details class="noprint"><summary class="note">Si la consulta automática falla: abrir la API y pegar la respuesta</summary>
+      <p class="note"><a id="nasaLink" target="_blank" rel="noopener">Abrir NASA POWER con estas coordenadas</a>, copia todo el texto y pégalo aquí.</p>
+      <textarea id="nasaPaste" aria-label="Respuesta de NASA"></textarea><button id="bNasaPaste">Leer HSP</button>
+    </details>
+  </div>
+  <div class="res" id="rDim"></div>
+  <div class="how"><b>Cómo funciona.</b><ol>
+    <li>Promedio mensual de los últimos <i>n</i> meses ÷ 30 = promedio diario.</li>
+    <li>Energía diaria a producir <code>Ed = diario × límite</code> (celda D4 de <i>Cálculos</i>).</li>
+    <li>Potencia requerida <code>Pp = Ed ÷ (HSP × PR) × 1000</code>.</li>
+    <li>Paneles <code>Np = redondear(Pp ÷ W panel)</code> y potencia pico real <code>Np × W</code>.</li>
+    <li>Área <code>Np × área por panel</code>.</li></ol></div>
+  <div class="ia" data-ia="dim"></div>
+</section>
+
+<section class="step" id="s-inv" data-t="Inversor y baterías">
+  <h2>Inversor y baterías</h2>
+  <p class="lead">Elige el tipo de sistema y la fase. El listado se filtra solo, y el asistente propone la combinación más económica que cumple la relación DC/AC.</p>
+  <div class="grid">
+    <label>Tipo de sistema<select id="inv.tipo" data-k="inv.tipo"><option value="ongrid">On-grid</option><option value="hibrido">Híbrido</option><option value="offgrid">Off-grid</option></select></label>
+    <label>Conexión<select id="inv.fase" data-k="inv.fase"><option value="bifasico">Bifásico</option><option value="trifasico">Trifásico</option></select></label>
+    <label>Inversor<select id="inv.idx" data-k="inv.idx"></select></label>
+    <label>Cantidad<input id="inv.qty" data-k="inv.qty" type="number" min="1"></label>
+    <label>Sobredimensionamiento DC permitido<input id="inv.sobre" data-k="inv.sobre" type="number" step="0.05"></label>
+  </div>
+  <div class="res" id="rInv"></div>
+  <div class="panel" id="pBat">
+    <h3>Baterías</h3>
+    <div class="grid">
+      <label>Batería<select id="bat.idx" data-k="bat.idx"></select></label>
+      <label>Respaldo<select id="bat.modo" data-k="bat.modo"><option value="total">Suplencia total (toda la importación)</option><option value="noche">Noche (18:00 a 06:00)</option><option value="pico">Hora pico (18:00 a 22:00)</option><option value="manual">Cantidad manual</option></select></label>
+      <label>Cantidad<input id="bat.n" data-k="bat.n" type="number" min="0"></label>
+      <label>Profundidad de descarga<input id="bat.dod" data-k="bat.dod" type="number" step="0.05"></label>
+    </div>
+    <div class="res" id="rBat"></div>
+  </div>
+  <div class="how"><b>Cómo funciona.</b> Potencia DC máxima de un inversor <code>= P nominal × (1 + sobredimensionamiento)</code>. Hacen falta tantos inversores como para que la potencia pico quepa en esa suma. En sistemas híbridos y off-grid, la energía a respaldar sale de la curva horaria (paso 11), y <code>baterías = redondear arriba(energía ÷ (kWh batería × DoD))</code>, como en la hoja <i>Curva diaria</i>.</div>
+  <div class="ia" data-ia="inv"></div>
+</section>
+
+<section class="step" id="s-area" data-t="Área">
+  <h2>Área disponible</h2>
+  <p class="lead">Compara el área que pide el proyecto con la que hay en sitio. Carga la foto o el plano del techo.</p>
+  <div class="grid">
+    <label>Área requerida (m²)<input id="areaReq" readonly></label>
+    <label>Área disponible (m²)<input id="area.disp" data-k="area.disp" type="number"></label>
+    <label>Factor de pasillos y sombras<input id="area.factor" data-k="area.factor" type="number" step="0.05"></label>
+  </div>
+  <div class="panel foto"><h3>Foto del área</h3><input type="file" id="fArea" accept="image/*" aria-label="Foto del área"><img id="imgArea" alt="Área disponible" hidden></div>
+  <div class="how"><b>Cómo funciona.</b> <code>Área requerida = Np × área por panel × factor</code>. Si el área no alcanza, el asistente calcula cuántos paneles caben y qué porcentaje del consumo cubrirían.</div>
+  <div class="ia" data-ia="area"></div>
+</section>
+
+<section class="step" id="s-trafo" data-t="Transformador">
+  <h2>Disponibilidad del transformador</h2>
+  <p class="lead">Aplica a sistemas on-grid e híbridos. Carga la respuesta de disponibilidad del operador y pon la capacidad disponible para el proyecto.</p>
+  <div class="grid">
+    <label>Capacidad del transformador (kVA)<input id="trafo.kva" data-k="trafo.kva" type="number"></label>
+    <label>Capacidad disponible para el proyecto (kW)<input id="trafo.disp" data-k="trafo.disp" type="number"></label>
+    <label>Potencia AC a conectar (kW)<input id="trafoAC" readonly></label>
+    <label>Baterías e inversores<input id="trafoEq" readonly></label>
+  </div>
+  <div class="panel foto"><h3>Soporte de disponibilidad</h3><input type="file" id="fTrafo" accept="image/*" aria-label="Foto de disponibilidad"><img id="imgTrafo" alt="Disponibilidad del transformador" hidden></div>
+  <div class="how"><b>Cómo funciona.</b> Se compara la potencia AC de los inversores con la capacidad disponible. En off-grid no aplica, porque no hay conexión a red.</div>
+  <div class="ia" data-ia="trafo"></div>
+</section>
+
+<section class="step" id="s-capex" data-t="CAPEX">
+  <h2>CAPEX · presupuesto</h2>
+  <p class="lead">Presupuesto armado con los precios de cotizaciones usadas en proyectos similares. Las cantidades se calculan del diseño, y todo es editable.</p>
+  <div class="grid">
+    <label>Margen<input id="cap.margen" data-k="cap.margen" type="number" step="0.01"></label>
+    <label>Estructuración y gerencia<input id="cap.estr" data-k="cap.estr" type="number" step="0.005"></label>
+    <label>Comisión<input id="cap.com" data-k="cap.com" type="number" step="0.005"></label>
+    <label>Imprevistos<input id="cap.imp" data-k="cap.imp" type="number" step="0.005"></label>
+    <label>Mano de obra ($/Wp, costo)<input id="cap.mo" data-k="cap.mo" type="number"></label>
+    <label>TRM para equipos cotizados en USD<input id="cap.trm" data-k="cap.trm" type="number" placeholder="3450"></label>
+  </div>
+  <div class="scroll"><table id="tCapex"></table></div>
+  <div class="res" id="rCapex"></div>
+  <div class="panel"><h3>Comparación con proyectos anteriores ($/Wp con IVA)</h3><div id="refs"></div></div>
+  <div class="how"><b>Cómo funciona.</b> <code>Precio de venta = costo ÷ (1 − margen)</code>, por ítem, y después el IVA de cada ítem (paneles e inversores excluidos, 0%). La mano de obra lleva IVA solo sobre la utilidad (AIU 5%). Estructuración, comisión e imprevistos se calculan sobre el subtotal de costo, como en <i>Capex</i>.</div>
+  <div class="ia" data-ia="capex"></div>
+</section>
+
+<section class="step" id="s-opex" data-t="OPEX y beneficios">
+  <h2>OPEX y beneficios tributarios</h2>
+  <p class="lead">Mantenimiento, operación e incentivos de la Ley 1715 de 2014 (modificada por la Ley 2099 de 2021).</p>
+  <div class="grid">
+    <label>Mantenimiento anual (% de la inversión)<input id="op.mant" data-k="op.mant" type="number" step="0.005"></label>
+    <label>Mantenimiento anual manual ($, opcional)<input id="op.mantManual" data-k="op.mantManual" type="number"></label>
+    <label>Operación anual ($)<input id="op.oper" data-k="op.oper" type="number"></label>
+    <label>IPC anual<input id="op.ipc" data-k="op.ipc" type="number" step="0.005"></label>
+    <label>Tarifa de renta<input id="op.renta" data-k="op.renta" type="number" step="0.01"></label>
+  </div>
+  <div class="grid">
+    <label><span><input type="checkbox" id="op.ivaDev" data-k="op.ivaDev" style="width:auto;min-height:0"> Devolución o exclusión de IVA</span></label>
+    <label><span><input type="checkbox" id="op.ded50" data-k="op.ded50" style="width:auto;min-height:0"> Deducción del 50% de la inversión en renta</span></label>
+    <label><span><input type="checkbox" id="op.depAc" data-k="op.depAc" style="width:auto;min-height:0"> Depreciación acelerada (3 años)</span></label>
+  </div>
+  <div class="res" id="rOpex"></div>
+  <div class="how"><b>Cómo funciona.</b> El mantenimiento sale del 2% de la inversión, salvo que escribas un valor manual, y se indexa con el IPC cada año. Beneficios: el IVA recuperable es el IVA de la propuesta. La deducción de renta ahorra <code>50% × inversión × tarifa de renta</code>, aplicable hasta en 15 años, y la depreciación acelerada adelanta el escudo fiscal a 3 años. Los incentivos requieren certificado UPME, y la deducción y la depreciación solo sirven a quien declara renta.</div>
+  <div class="ia" data-ia="opex"></div>
+</section>
+
+<section class="step" id="s-prod" data-t="Producción 20 años">
+  <h2>Producción y consumo a 20 años</h2>
+  <p class="lead">Producción mensual con la potencia pico, las HSP de cada mes, la eficiencia y la degradación, cruzada con el consumo proyectado.</p>
+  <div class="grid">
+    <label>Eficiencia año 1<input id="pr.ef1" data-k="pr.ef1" type="number" step="0.005"></label>
+    <label>Degradación anual<input id="pr.deg" data-k="pr.deg" type="number" step="0.0005"></label>
+    <label>Crecimiento anual del consumo<input id="pr.crec" data-k="pr.crec" type="number" step="0.005"></label>
+  </div>
+  <div class="panel"><h3>Año 1 · producción vs consumo</h3><div class="legend"><span><i style="background:var(--sun)"></i>Producción</span><span><i style="background:var(--co)"></i>Consumo</span></div><svg class="chart" id="chProd"></svg></div>
+  <div class="scroll"><table id="tProd"></table></div>
+  <div class="how"><b>Cómo funciona.</b> <code>Energía mes = Pp × días × eficiencia(año) × HSP(mes) × PR ÷ 1000</code>, la fila 8 de <i>Producción</i>. La eficiencia baja con la degradación anual. El consumo de cada mes se repite año a año con el crecimiento que indiques (fila 9).</div>
+  <div class="ia" data-ia="prod"></div>
+</section>
+
+<section class="step" id="s-curva" data-t="Curva y liquidación">
+  <h2>Curva de carga y liquidación</h2>
+  <p class="lead">El consumo y la producción mensuales se reparten por hora con curvas por unidad. De ahí salen el autoconsumo, la importación y los excedentes, que se liquidan con la CREG 174.</p>
+  <div class="grid">
+    <label>Curva de consumo<select id="cur.perfil" data-k="cur.perfil"></select></label>
+    <label>Mes a ver<select id="cur.mes" data-k="cur.mes"></select></label>
+  </div>
+  <details class="panel noprint"><summary><b>Editar curva por unidad (24 horas)</b></summary><div class="hour" id="puBox"></div><p class="note">Se normaliza para que sume 1. Editar crea una curva "Personalizada".</p></details>
+  <div class="panel"><h3>Día promedio</h3><div class="legend"><span><i style="background:var(--co)"></i>Consumo</span><span><i style="background:var(--sun)"></i>Producción</span><span><i style="background:var(--ok)"></i>Batería (carga almacenada)</span></div><svg class="chart" id="chCurva"></svg></div>
+  <div class="scroll"><table id="tLiq"></table></div>
+  <div class="how"><b>Cómo funciona.</b><ol>
+    <li>Consumo horario = consumo del mes ÷ días × consumo PU(h); producción horaria = producción ÷ días × producción PU(h).</li>
+    <li>Cada hora: si hay más consumo, se importa; si hay más producción, sale excedente. Con baterías, el excedente carga primero y la batería cubre la noche.</li>
+    <li>Excedente tipo 1 = mínimo entre importación y excedentes, y se paga solo a C. Importación sin crédito se paga a CU. Excedente tipo 2 se vende a precio de bolsa.</li>
+    <li>Ahorro = costo sin planta − liquidación con planta.</li></ol></div>
+  <div class="ia" data-ia="curva"></div>
+</section>
+
+<section class="step" id="s-eco" data-t="Resumen y envío">
+  <h2>Resumen económico y envío</h2>
+  <p class="lead" id="conclusion">Completa los pasos para ver la conclusión.</p>
+  <div class="grid"><label>Tasa de descuento (VPN)<input id="eco.tasa" data-k="eco.tasa" type="number" step="0.01"></label></div>
+  <div class="res" id="rEco"></div>
+  <div class="panel"><h3>Flujo acumulado del cliente</h3><svg class="chart" id="chEco"></svg></div>
+  <div class="scroll"><table id="tEco"></table></div>
+  <div class="row noprint"><button id="bCopiar" class="pri">Copiar resumen</button><button id="bExcel">Descargar Excel</button><button id="bImprimir">Imprimir o PDF</button><button id="bExpJson">Exportar preventa (.json)</button><label>Importar preventa<input type="file" id="fImp" accept=".json,application/json"></label></div>
+  <p class="note" id="envioNota"></p>
+  <div class="ia" data-ia="eco"></div>
+</section>
+
+<div class="nav2 noprint"><button id="bPrev">Anterior</button><button id="bNext" class="pri">Siguiente</button></div>
+<p class="note">Datos de ejemplo precargados: consumos de una factura de muestra y HSP de proyectos en la costa Caribe. Reemplázalos con los del cliente.</p>
+</div>
+</main>
+<div class="dlg" id="dlg"><div><h3 id="dlgT"></h3><div id="dlgB"></div><button id="dlgX">Cerrar</button></div></div>
+
+<script id="seedTarifas" type="application/json">{"_nota": "Tarifas por operador de red (COP/kWh). Actualice cada mes con las publicaciones del OR. cu = Costo Unitario, c = componente de comercialización. Edite este archivo en GitHub o exporte desde la app.", "actualizado": "2026-12-17", "operadores": [{"id": "aire", "nombre": "Air-e", "tarifas": [{"nivel": "N1", "propiedad": "OR propietario", "historico": [{"mes": "2024-01", "cu": 972.47, "c": 137.38}, {"mes": "2024-02", "cu": 975.85, "c": 136.72}, {"mes": "2024-03", "cu": 1003.02, "c": 145.76}, {"mes": "2024-04", "cu": 945.9659, "c": 147.0412}, {"mes": "2024-05", "cu": 949.84, "c": 139.18}, {"mes": "2024-06", "cu": 881.59, "c": 135.95}, {"mes": "2024-07", "cu": 859.24, "c": 128.91}, {"mes": "2024-08", "cu": 807.28, "c": 125.95}, {"mes": "2024-09", "cu": 855.04, "c": 128.92}, {"mes": "2024-10", "cu": 854.84, "c": 135.29}, {"mes": "2024-11", "cu": 907.23, "c": 139}, {"mes": "2024-12", "cu": 907.2, "c": 147.13}, {"mes": "2025-01", "cu": 907.22, "c": 154.2}, {"mes": "2025-02", "cu": 943.46, "c": 159.19}, {"mes": "2025-03", "cu": 943.5, "c": 156.6}, {"mes": "2025-04", "cu": 943.46, "c": 160.06}, {"mes": "2025-05", "cu": 943.46, "c": 154.89}, {"mes": "2025-06", "cu": 938.16, "c": 153.61}, {"mes": "2025-07", "cu": 885.71, "c": 151.97}, {"mes": "2025-08", "cu": 885.7, "c": 132.7}, {"mes": "2025-09", "cu": 795, "c": 133.16}, {"mes": "2025-10", "cu": 795, "c": 121.2}, {"mes": "2025-11", "cu": 795.93, "c": 119.83}, {"mes": "2025-12", "cu": 795.93, "c": null}, {"mes": "2026-01", "cu": 795.93, "c": null}, {"mes": "2026-02", "cu": 795.93, "c": null}]}, {"nivel": "N2", "propiedad": "OR propietario", "historico": [{"mes": "2024-01", "cu": 752.8, "c": null}, {"mes": "2024-02", "cu": 753.0, "c": null}, {"mes": "2024-03", "cu": 774.8, "c": null}, {"mes": "2024-04", "cu": 823.5, "c": null}, {"mes": "2024-05", "cu": 828.7, "c": null}, {"mes": "2024-06", "cu": 768.3, "c": null}, {"mes": "2024-07", "cu": 743.5, "c": null}, {"mes": "2024-08", "cu": 701.6, "c": null}, {"mes": "2024-09", "cu": 726.6, "c": null}]}]}, {"id": "afinia", "nombre": "Afinia", "tarifas": []}, {"id": "vatia", "nombre": "Vatia", "tarifas": []}, {"id": "epm", "nombre": "EPM", "tarifas": []}, {"id": "enerbit", "nombre": "Enerbit", "tarifas": []}, {"id": "factura", "nombre": "Factura de ejemplo", "tarifas": [{"nivel": "N1", "propiedad": "Según factura", "historico": [{"mes": "2026-12", "cu": 1005.404, "c": 141.4746}]}]}]}</script>
+<script id="seedCatalogo" type="application/json">{"_nota": "Catálogo de equipos con el precio de costo más reciente de las cotizaciones de Energía & Movilidad (carpeta ESF). 'costo' en COP; si solo hay precio en dólares se usa 'usd' × TRM. 'cot' y 'fecha' indican la cotización de origen. Actualice aquí cuando llegue una cotización nueva.", "paneles": [{"modelo": "Panel solar 700 W", "w": 700, "area": 2.5, "voc": 49.72, "costo": 357700, "cot": "Proyecto Aguamarina", "fecha": "2025"}, {"modelo": "Panel solar 710 W", "w": 710, "area": 2.5, "voc": 49.72, "costo": 390500, "cot": "Proyecto M. I. Manotas", "fecha": "2026"}, {"modelo": "JA Solar JAM66D45LB 620 W bifacial tipo N", "w": 620, "area": 2.6, "voc": 48.0, "usd": 77.5, "cot": "Lista de precios E&M", "fecha": "2025-10"}], "inversores": [{"modelo": "GoodWe GW5K-DNS-G40 · on-grid 5 kW 220/230 Vac (2 hilos)", "tipo": "ongrid", "fase": "bifasico", "kw": 5, "mppt": 2, "strings": 1, "bat": "", "costo": 1280645, "cot": "S34528", "fecha": "2026-03"}, {"modelo": "GoodWe GW6K-DNS-G40 · on-grid 6 kW 220/230 Vac (2 hilos)", "tipo": "ongrid", "fase": "bifasico", "kw": 6, "mppt": 2, "strings": 1, "bat": "", "costo": 1320201, "cot": "S34528", "fecha": "2026-03"}, {"modelo": "GoodWe GW8.5K-MS-G40 · on-grid 8,5 kW 220/230 Vac (2 hilos)", "tipo": "ongrid", "fase": "bifasico", "kw": 8.5, "mppt": 3, "strings": 1, "bat": "", "usd": 567.42, "cot": "S42892", "fecha": "2026-11"}, {"modelo": "GoodWe GW10K-MS-G40 · on-grid 10 kW 220/230 Vac (2 hilos)", "tipo": "ongrid", "fase": "bifasico", "kw": 10, "mppt": 3, "strings": 1, "bat": "", "costo": 1861491, "cot": "E&M oct-2026", "fecha": "2026-10"}, {"modelo": "GoodWe GW12KLV-SDT-C30 · on-grid trifásico 12 kW 208/220 V", "tipo": "ongrid", "fase": "trifasico", "kw": 12, "mppt": 2, "strings": 2, "bat": "", "costo": 2481134, "cot": "S41342", "fecha": "2026-10"}, {"modelo": "GoodWe GW17KLV-SDT-C30 · on-grid trifásico 17 kW 208/220 V", "tipo": "ongrid", "fase": "trifasico", "kw": 17, "mppt": 2, "strings": 2, "bat": "", "costo": 2755507, "cot": "S40341", "fecha": "2026-09"}, {"modelo": "GoodWe GW23KLV-SDT-BR30 · on-grid trifásico 23 kW 208/220 V", "tipo": "ongrid", "fase": "trifasico", "kw": 23, "mppt": 3, "strings": 2, "bat": "", "costo": 3620658, "cot": "S40341", "fecha": "2026-09"}, {"modelo": "GoodWe GW35KLS-MT · on-grid trifásico 35 kW 208-240 V", "tipo": "ongrid", "fase": "trifasico", "kw": 35, "mppt": 3, "strings": 3, "bat": "", "costo": 6194483, "cot": "S40341", "fecha": "2026-09"}, {"modelo": "GoodWe GW50K-SMT-L-G10 · on-grid trifásico 50 kW 208-240 V", "tipo": "ongrid", "fase": "trifasico", "kw": 50, "mppt": 5, "strings": 2, "bat": "", "costo": 8715692, "cot": "S43896", "fecha": "2026-12"}, {"modelo": "GoodWe GW75K-GT-LV-G10 · on-grid trifásico 75 kW 208/220 V", "tipo": "ongrid", "fase": "trifasico", "kw": 75, "mppt": 6, "strings": 2, "bat": "", "costo": 10277997, "cot": "S40341", "fecha": "2026-09"}, {"modelo": "GoodWe GW100K-GT-L-G10 · on-grid trifásico 100 kW 208-240 V", "tipo": "ongrid", "fase": "trifasico", "kw": 100, "mppt": 10, "strings": 2, "bat": "", "costo": 12406269, "cot": "S40341", "fecha": "2026-09"}, {"modelo": "GoodWe GW5K-ES-LD-G10 · híbrido split phase 5 kW", "tipo": "hibrido", "fase": "bifasico", "kw": 5, "mppt": 2, "strings": 1, "bat": "lv", "usd": 1265.79, "cot": "S39141", "fecha": "2026-08"}, {"modelo": "GoodWe GW7.5K-ES-LD-G10 · híbrido split phase 7,5 kW", "tipo": "hibrido", "fase": "bifasico", "kw": 7.5, "mppt": 2, "strings": 1, "bat": "lv", "usd": 1347.46, "cot": "S39141", "fecha": "2026-08"}, {"modelo": "GoodWe GW10K-ES-LD-G10 · híbrido split phase 10 kW 220/110 Vac", "tipo": "hibrido", "fase": "bifasico", "kw": 10, "mppt": 2, "strings": 2, "bat": "lv", "costo": 4576619, "cot": "E&M nov-2026", "fecha": "2026-11"}, {"modelo": "GoodWe GW12K-ET-LL-G10 · híbrido trifásico LV 12 kW 208/220 V", "tipo": "hibrido", "fase": "trifasico", "kw": 12, "mppt": 2, "strings": 2, "bat": "lv", "costo": 6779930, "cot": "S43260", "fecha": "2026-11"}, {"modelo": "GoodWe GW50K-ET-L-G10 · híbrido trifásico HV 50 kW 220 Vac (requiere STS para respaldo)", "tipo": "hibrido", "fase": "trifasico", "kw": 50, "mppt": 4, "strings": 2, "bat": "hv", "usd": 4202.8, "sts": true, "cot": "S43892", "fecha": "2026-12"}], "baterias": [{"modelo": "GoodWe GW14.3-BAT-LV-G10 · LFP 51,2 Vdc 280 Ah", "kwh": 14.336, "v": "lv", "costo": 6666830, "cot": "S33397", "fecha": "2026-01"}, {"modelo": "GoodWe GW16.1-BAT-LV-G10 · LFP 51,2 Vdc 314 Ah", "kwh": 16.1, "v": "lv", "costo": 8140814, "cot": "S43993", "fecha": "2026-12"}, {"modelo": "GoodWe Lynx Home A LX A5.0-30 · LFP 5 kWh", "kwh": 5.0, "v": "lv", "usd": 1050.19, "cot": "S39141", "fecha": "2026-08"}, {"modelo": "GoodWe Lynx Home U LX U5.0-30 · LFP 5 kWh", "kwh": 5.0, "v": "lv", "usd": 1327.74, "cot": "S39141", "fecha": "2026-08"}, {"modelo": "GoodWe GW35.8-BAT-I-G10 · HV 35,8 kWh (7 packs + PCU)", "kwh": 35.8, "v": "hv", "usd": 7823.68, "cot": "S43892", "fecha": "2026-12"}, {"modelo": "GoodWe GW40.9-BAT-I-G10 · HV 40,9 kWh (8 packs + PCU)", "kwh": 40.9, "v": "hv", "usd": 8815.81, "cot": "S43892", "fecha": "2026-12"}, {"modelo": "GoodWe GW46.0-BAT-I-G10 · HV 46 kWh (9 packs + PCU)", "kwh": 46.0, "v": "hv", "usd": 9807.94, "cot": "S43892", "fecha": "2026-12"}, {"modelo": "GoodWe GW51.2-BAT-I-G10 · HV 51,2 kWh (10 packs + PCU)", "kwh": 51.2, "v": "hv", "usd": 10800.06, "cot": "S43892", "fecha": "2026-12"}, {"modelo": "GoodWe GW102.4-BAT-AC-G10 · sistema HV 102,4 kWh", "kwh": 102.4, "v": "hv", "usd": 26553.59, "cot": "S43892", "fecha": "2026-12"}], "referencias": [{"proyecto": "Miguel Char · Aguamarina (híbrido GoodWe)", "wp": 16800, "sinIva": 83208392, "conIva": 91750740}, {"proyecto": "María Isabel Manotas (híbrido)", "wp": 14910, "sinIva": 58177410, "conIva": 63466712}, {"proyecto": "María Isabel Manotas (on-grid GoodWe)", "wp": 35500, "sinIva": 96099462, "conIva": 102881034}, {"proyecto": "María Isabel Manotas (on-grid SolarEdge)", "wp": 35500, "sinIva": 125217360, "conIva": 132621235}], "trm": 3450, "_trm_nota": "TRM de referencia implícita en cotizaciones nov-dic 2026 (mismos equipos cotizados en COP y en USD). Ajústela en la app.", "accesorios": {"smart_bi": {"modelo": "Smart meter GoodWe GM330 (sin CTs) + 2 CT 250:5 A", "costo": 729771, "iva": 0.19, "cot": "S40341 / S35689", "fecha": "2026-09"}, "smart_tri": {"modelo": "Smart meter GoodWe GMK330 con CTs 200 A", "costo": 433860, "iva": 0, "cot": "S41342", "fecha": "2026-10"}, "sec1000": {"modelo": "GoodWe SEC1000 · control para varios inversores trifásicos", "costo": 1362066, "iva": 0, "cot": "S43896", "fecha": "2026-12"}, "sts": {"modelo": "GoodWe GW125K-STS-G10 · switch de transferencia estática", "usd": 1091.2, "iva": 0, "cot": "S43892", "fecha": "2026-12"}, "ezlink": {"modelo": "GoodWe EZLink3000", "usd": 69.12, "iva": 0.19, "cot": "S36371", "fecha": "2026-05"}}}</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=0)=>isFinite(v)?Number(v).toLocaleString('es-CO',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const money=v=>isFinite(v)?(v<0?'-$':'$')+nf(Math.abs(Math.round(v))):'–';
+const mm=v=>isFinite(v)?(v<0?'-$':'$')+nf(Math.abs(v)/1e6,1)+' M':'–';
+const pct=(v,d=0)=>isFinite(v)?nf(v*100,d)+'%':'–';
+const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const DIAS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+
+const CIUDADES={"Barranquilla":[10.9685,-74.7813],"Santa Marta":[11.2408,-74.199],"Cartagena":[10.391,-75.4794],"Puerto Colombia":[11.0167,-74.8833],"Soledad":[10.9184,-74.7646],"Valledupar":[10.4631,-73.2532],"Riohacha":[11.5444,-72.9072],"Montería":[8.7479,-75.8814],"Sincelejo":[9.3047,-75.3978],"Medellín":[6.2442,-75.5812],"Envigado":[6.1759,-75.5917],"Rionegro":[6.1551,-75.3737],"Bogotá":[4.711,-74.0721],"Cali":[3.4516,-76.532],"Bucaramanga":[7.1193,-73.1227],"Otra (coordenadas manuales)":null};
+
+// Curvas por unidad tomadas de las hojas Liquidación de los proyectos
+const PERFILES={
+ "Residencial (consumo nocturno)":[0.0369,0.0286,0.0253,0.0246,0.0244,0.0258,0.0383,0.0241,0.0117,0.0146,0.0099,0.009,0.0097,0.0177,0.0711,0.0932,0.0863,0.0794,0.0759,0.0759,0.0883,0.0538,0.0426,0.0327],
+ "Comercial":[0.0202,0.0193,0.0202,0.0193,0.0202,0.0204,0.0212,0.0308,0.0405,0.0578,0.0626,0.0674,0.0655,0.0626,0.0578,0.0588,0.0588,0.0578,0.0559,0.0549,0.0405,0.0385,0.0289,0.0202],
+ "Oficina":[0.01,0.01,0.01,0.01,0.02,0.02,0.03,0.05,0.07,0.07,0.07,0.07,0.08,0.07,0.07,0.07,0.07,0.05,0.03,0.03,0.02,0.01,0.01,0.01],
+ "Industrial dos turnos (plantilla)":[0.015,0.015,0.015,0.015,0.015,0.02,0.05,0.055,0.058,0.058,0.058,0.058,0.05,0.058,0.058,0.058,0.058,0.055,0.055,0.05,0.045,0.04,0.02,0.015]};
+const PROD_PU=[0,0,0,0,0,0.0018,0.0077,0.0255,0.0848,0.0865,0.1022,0.1421,0.1477,0.1231,0.1231,0.0985,0.0283,0.0239,0.0048,0,0,0,0,0];
+const PERFIL_TIPO={Residencial:"Residencial (consumo nocturno)",Comercial:"Comercial",Oficina:"Oficina",Industrial:"Industrial dos turnos (plantilla)"};
+
+let TAR=JSON.parse($('seedTarifas').textContent), CAT=JSON.parse($('seedCatalogo').textContent);
+
+function defaults(){
+  const cons=[347,233,376,444,517,854,578,909,953,884,761,894];
+  return {
+    id:'p'+Date.now(), cli:{nombre:'',nic:'',tipo:'Residencial',ciudad:'Barranquilla',dir:'',lat:10.9685,lon:-74.7813},
+    fac:{contribSel:'0.2',contrib:0.2,cu:1005.404,c:141.4746,bolsa:500,origen:'Factura de ejemplo · dic-2026'},
+    cons:cons.map((k,i)=>({mes:'2026-'+String(i+1).padStart(2,'0'),kwh:k})),
+    dim:{nMeses:12,limite:1.2,pr:0.8,panel:1,panelW:710,panelArea:2.5,hsp:[5.69,6.04,5.87,5.51,5.17,5.37,5.53,5.46,5.28,4.84,4.72,5.22],hspFuente:'Proyectos anteriores (Magdalena, NASA)'},
+    inv:{tipo:'ongrid',fase:'bifasico',idx:-1,qty:1,sobre:0.35,auto:true},
+    bat:{idx:0,modo:'noche',n:0,dod:0.9,auto:true},
+    area:{disp:0,factor:1.1}, trafo:{kva:0,disp:0},
+    cap:{margen:0.35,estr:0.03,com:0.03,imp:0.01,mo:350,trm:'',ov:{}},
+    op:{mant:0.02,mantManual:0,oper:300000,ipc:0.03,renta:0.35,ivaDev:true,ded50:false,depAc:false},
+    pr:{ef1:0.98,deg:0.0045,crec:0},
+    cur:{perfil:'',mes:0,custom:null}, eco:{tasa:0.12}, img:{}
+  };
+}
+let S=Object.assign(defaults(),store.get('pv-actual')||{});
+for(const k of Object.keys(defaults()))if(typeof defaults()[k]==='object'&&!Array.isArray(defaults()[k]))S[k]=Object.assign(defaults()[k],S[k]||{});
+
+const get=(p)=>p.split('.').reduce((o,k)=>o?.[k],S);
+const costo=x=>x?(x.costo!=null?+x.costo:(+x.usd||0)*(+S.cap.trm||+CAT.trm||3450)):0;
+const etiq=x=>`${x.cot?' · '+x.cot:''}${x.fecha?' '+x.fecha:''}${x.usd!=null&&x.costo==null?' · USD '+nf(x.usd,2):''}`;
+const put=(p,v)=>{const ks=p.split('.');let o=S;ks.slice(0,-1).forEach(k=>o=o[k]);o[ks.at(-1)]=v};
+
+/* ===================== MOTOR DE CÁLCULO ===================== */
+function curvaPU(){
+  const n=S.cur.perfil==='Personalizada'&&S.cur.custom?S.cur.custom:PERFILES[S.cur.perfil]||PERFILES[PERFIL_TIPO[S.cli.tipo]]||PERFILES["Residencial (consumo nocturno)"];
+  const s=n.reduce((a,b)=>a+b,0)||1;return n.map(v=>v/s);
+}
+function invsFiltrados(){
+  const t=S.inv.tipo==='offgrid'?'hibrido':S.inv.tipo;
+  return CAT.inversores.map((x,i)=>({...x,i})).filter(x=>x.tipo===t&&x.fase===S.inv.fase);
+}
+// simula un día promedio; devuelve totales diarios
+function dia(dc,dp,pu,capBat,offgrid){
+  let soc=0,res;
+  for(let pass=0;pass<2;pass++){
+    const h=[];let imp=0,exc=0,auto=0,unmet=0;
+    for(let i=0;i<24;i++){
+      const c=dc*pu[i],p=dp*PROD_PU[i];let im=0,ex=0;
+      if(p>=c){let s=p-c,ch=Math.min(s,capBat-soc);soc+=ch;ex=s-ch;auto+=c}
+      else{let d=c-p,ds=Math.min(d,soc);soc-=ds;im=d-ds;auto+=p+ds}
+      if(offgrid){unmet+=im;ex=0}
+      imp+=im;exc+=ex;h.push({c,p,im,ex,soc});
+    }
+    res={h,imp:offgrid?0:imp,exc,auto,unmet};
+  }
+  return res;
+}
+function calc(){
+  const R={msgs:{}};
+  const cu=+S.fac.cu||0,C=+S.fac.c||0,ct=+S.fac.contrib||0;
+  R.cuEff=cu*(1+ct);
+  R.cons=S.cons.map(m=>({...m,costo:(+m.kwh||0)*R.cuEff}));
+  const last12=R.cons.slice(-12);
+  R.costoAnual=last12.reduce((a,m)=>a+m.costo,0);
+  R.consAnual=last12.reduce((a,m)=>a+(+m.kwh||0),0);
+  const n=Math.max(1,Math.min(+S.dim.nMeses||12,R.cons.length));
+  const ult=R.cons.slice(-n).map(m=>+m.kwh||0);
+  R.prom=ult.reduce((a,b)=>a+b,0)/n; R.diario=R.prom/30;
+  // consumo por mes calendario (último dato disponible de cada mes; si falta, el promedio)
+  R.consMes=Array(12).fill(null);
+  R.cons.forEach(m=>{const k=+String(m.mes).slice(5,7)-1;if(k>=0&&k<12)R.consMes[k]=+m.kwh||0});
+  R.consMes=R.consMes.map(v=>v??R.prom);
+  // atípicos (mediana y desviación absoluta)
+  const sorted=[...ult].sort((a,b)=>a-b),med=sorted[Math.floor(sorted.length/2)]||0;
+  const mad=[...ult.map(v=>Math.abs(v-med))].sort((a,b)=>a-b)[Math.floor(ult.length/2)]||0;
+  R.atipicos=R.cons.slice(-n).filter(m=>mad>0&&Math.abs((+m.kwh)-med)/(1.4826*mad)>3);
+  R.med=med;
+  const hsp=S.dim.hsp.map(Number);R.hspProm=hsp.reduce((a,b)=>a+b,0)/12;
+  R.Ed=R.diario*(+S.dim.limite||1);
+  R.PpReq=R.Ed/(R.hspProm*(+S.dim.pr||0.8))*1000;
+  const W=+S.dim.panelW||700;
+  R.Np=Math.max(1,Math.round(R.PpReq/W)); R.Pp=R.Np*W;
+  R.area=R.Np*(+S.dim.panelArea||2.5); R.areaReq=R.area*(+S.area.factor||1);
+  // inversor: elección razonada
+  const lista=invsFiltrados();R.lista=lista;
+  const sob=+S.inv.sobre||0.35;
+  R.mejorInv=null;
+  lista.forEach(x=>{const q=Math.max(1,Math.ceil(R.Pp/(x.kw*1000*(1+sob))));const cst=q*costo(x);const ratio=R.Pp/(q*x.kw*1000);
+    if(!R.mejorInv||cst<R.mejorInv.costo||(cst===R.mejorInv.costo&&ratio>R.mejorInv.ratio))R.mejorInv={i:x.i,q,costo:cst,ratio,x}});
+  if(S.inv.auto&&R.mejorInv){S.inv.idx=R.mejorInv.i;S.inv.qty=R.mejorInv.q}
+  R.inv=CAT.inversores[S.inv.idx]||lista[0]||null;
+  if(R.inv&&!lista.some(x=>x.i==S.inv.idx)&&lista[0]){S.inv.idx=lista[0].i;R.inv=lista[0]}
+  R.qty=Math.max(1,+S.inv.qty||1);
+  R.acKW=R.inv?R.inv.kw*R.qty:0; R.dcMax=R.acKW*1000*(1+sob); R.dcac=R.acKW?R.Pp/(R.acKW*1000):0;
+  R.panMPPT=R.inv?R.Np/(R.inv.mppt*R.inv.strings*R.qty):0;
+  // producción año 1
+  const ef1=+S.pr.ef1||0.98,pr=+S.dim.pr||0.8;
+  R.prodMes=hsp.map((h,m)=>R.Pp*DIAS[m]*ef1*h*pr/1000);
+  R.prodAnual=R.prodMes.reduce((a,b)=>a+b,0);
+  // baterías
+  const off=S.inv.tipo==='offgrid',conBat=S.inv.tipo!=='ongrid';
+  const pu=curvaPU();R.pu=pu;
+  const dod=+S.bat.dod||0.9;
+  const prom0=dia(R.prom/30,R.prodAnual/365,pu,0,false);
+  const bv=R.inv?.bat||'lv';R.batLista=CAT.baterias.map((x,i)=>({...x,i})).filter(x=>x.v===bv);
+  const imH=prom0.h.map(x=>x.im);
+  R.eBat={total:prom0.imp,noche:[18,19,20,21,22,23,0,1,2,3,4,5].reduce((a,i)=>a+imH[i],0),pico:[18,19,20,21].reduce((a,i)=>a+imH[i],0)};
+  R.mejorBat=null;const eNec=R.eBat[S.bat.modo]||0;
+  R.batLista.forEach(x=>{const n=Math.max(1,Math.ceil(eNec/(x.kwh*dod))),c=n*costo(x);if(!R.mejorBat||c<R.mejorBat.costo)R.mejorBat={i:x.i,n,costo:c,x}});
+  if(conBat&&S.bat.auto&&R.mejorBat&&S.bat.modo!=='manual')S.bat.idx=R.mejorBat.i;
+  if(!R.batLista.some(x=>x.i==S.bat.idx)&&R.batLista[0])S.bat.idx=R.batLista[0].i;
+  const bat=CAT.baterias[S.bat.idx]||CAT.baterias[0];R.bat=bat;
+  if(conBat&&S.bat.modo!=='manual'){S.bat.n=Math.ceil(eNec/(bat.kwh*dod))}
+  R.nBat=conBat?Math.max(0,+S.bat.n||0):0;
+  R.capBat=R.nBat*bat.kwh*dod;
+  // 20 años: simulación horaria por mes
+  const ipc=+S.op.ipc||0.03,crec=+S.pr.crec||0,deg=+S.pr.deg||0,bolsa=+S.fac.bolsa||0;
+  R.anios=[];R.liq1=[];
+  for(let y=0;y<20;y++){
+    const ef=ef1-deg*y,f=Math.pow(1+ipc,y),fc=Math.pow(1+crec,y);
+    let A={y:y+1,prod:0,cons:0,auto:0,imp:0,exc:0,t1:0,t2:0,sin:0,base:0,solar:0,unmet:0};
+    for(let m=0;m<12;m++){
+      const dc=R.consMes[m]*fc/DIAS[m],dp=R.Pp*ef*hsp[m]*pr/1000;
+      const d=dia(dc,dp,pu,R.capBat,off),k=DIAS[m];
+      const imp=d.imp*k,exc=d.exc*k,t1=off?0:Math.min(imp,exc),sin=imp-t1,t2=off?0:exc-t1;
+      const cuy=cu*f,cy=C*f,by=bolsa*f;
+      const base=R.consMes[m]*fc*cuy*(1+ct);
+      const solar=off?0:(t1*cy+sin*cuy)*(1+ct)-t2*by;
+      const row={m,cons:R.consMes[m]*fc,prod:dp*k,auto:d.auto*k,imp,exc,t1,sin,t2,base,solar,ahorro:base-solar,unmet:d.unmet*k,h:d.h};
+      if(y===0)R.liq1.push(row);
+      for(const key of['prod','cons','auto','imp','exc','t1','t2','sin','base','solar','unmet'])A[key]+=row[key];
+    }
+    A.ahorro=A.base-A.solar;R.anios.push(A);
+  }
+  // CAPEX
+  R.capex=capex(R);
+  // OPEX y flujo
+  const inv0=R.capex.totalCon, invSin=R.capex.totalSin;
+  R.mant=+S.op.mantManual>0?+S.op.mantManual:invSin*(+S.op.mant||0);
+  const renta=+S.op.renta||0;
+  R.benef={iva:S.op.ivaDev?R.capex.iva:0,ded:S.op.ded50?0.5*invSin*renta:0,dep:S.op.depAc?invSin*renta:0};
+  R.flujo=[{y:0,neto:-inv0,acum:-inv0}];let acum=-inv0;
+  R.anios.forEach((A,i)=>{const op=(R.mant+(+S.op.oper||0))*Math.pow(1+ipc,i);
+    // IVA recuperado en el año 1; deducción del 50% repartida en 15 años; escudo de depreciación acelerada en 3 años
+    let ben=0;if(i===0)ben+=R.benef.iva;if(i<15)ben+=R.benef.ded/15;if(i<3)ben+=R.benef.dep/3;
+    const neto=A.ahorro-op+ben;acum+=neto;R.flujo.push({y:i+1,ahorro:A.ahorro,op,ben,neto,acum})});
+  R.payback=null;for(let i=1;i<R.flujo.length;i++){if(R.flujo[i].acum>=0){const p=R.flujo[i-1];R.payback=i-1+(-p.acum)/(R.flujo[i].neto||1);break}}
+  const t=+S.eco.tasa||0.12;R.vpn=R.flujo.reduce((a,f)=>a+f.neto/Math.pow(1+t,f.y),0);
+  R.tir=irr(R.flujo.map(f=>f.neto));
+  R.cobertura=R.prodAnual/(R.consMes.reduce((a,b)=>a+b,0)||1);
+  razonar(R);
+  return R;
+}
+function irr(cf){let lo=-0.99,hi=1.5;const npv=r=>cf.reduce((a,v,i)=>a+v/Math.pow(1+r,i),0);if(npv(lo)*npv(hi)>0)return NaN;for(let k=0;k<100;k++){const m=(lo+hi)/2;if(npv(lo)*npv(m)<=0)hi=m;else lo=m}return (lo+hi)/2}
+
+/* ===================== CAPEX ===================== */
+function itemsCapex(R){
+  const ACC=CAT.accesorios||{},SM=(S.inv.fase==='trifasico'?ACC.smart_tri:ACC.smart_bi)||{modelo:'Smart meter',costo:633000,iva:0.19};
+  const Np=R.Np,inv=R.inv||{costo:0,modelo:'—'},q=R.qty,nb=R.nBat,bat=R.bat,P=CAT.paneles[S.dim.panel]||CAT.paneles[0],hasB=nb>0;
+  return [
+   ['Equipos principales',[
+    ['pan',`${P.modelo}`,'Un',Np,costo(P),0],
+    ['inv',`Inversor ${inv.modelo}`,'Un',q,costo(inv),0],
+    ['bat',`Batería ${bat.modelo}`,'Un',nb,costo(bat),0.19],
+    ['sm',SM.modelo,'Un',S.inv.tipo==='offgrid'?0:1,costo(SM),SM.iva],
+    ['sts',ACC.sts.modelo,'Un',inv.sts&&hasB?1:0,costo(ACC.sts),0],
+    ['sec',ACC.sec1000.modelo,'Un',0,costo(ACC.sec1000),0]]],
+   ['Estructura metálica',[
+    ['riel','Riel de soporte aluminio anodizado 4,7 m','Un',0.61*Np,100000,0.19],
+    ['union','Unión de riel','Un',0.33*Np,6900,0.19],
+    ['mid','Mid clamp','Un',1.5*Np,3500,0.19],
+    ['end','End clamp','Un',Np,3500,0.19],
+    ['chapa','Chapa de tierra','Un',1.5*Np,700,0.19],
+    ['lug','Ground lug','Un',0.5*Np,4500,0.19],
+    ['lfoot','L foot 85 mm','Un',2*Np,15000,0.19]]],
+   ['Protecciones DC',[
+    ['tabdc','Tablero riel DIN 18 puestos','Un',q,250000,0.19],
+    ['dpsdc','DPS solar 1000 V','Un',2*(inv.mppt||2)*q,82000,0.19],
+    ['brdc','Minibreaker 32 A','Un',2*q,50000,0.19]]],
+   ['Protecciones AC',[
+    ['tabac','Tablero riel DIN 18 puestos','Un',1,250000,0.19],
+    ['fus','Fusible y portafusible de baterías','Un',hasB?2:0,195000,0.19],
+    ['br80','Minibreaker AC 3×80 A','Un',q+(hasB?1:0),136000,0.19],
+    ['dpsac','DPS clase 2 AC','Un',1,140000,0.19],
+    ['br2','Minibreaker 1×2 A','Un',1,31400,0.19]]],
+   ['Canalizaciones y registros',[
+    ['caja','Caja de paso plástica 20×15','Un',2,35000,0.19],
+    ['raw','Caja rawelt 4×4 de 1"','Un',2,26400,0.19],
+    ['pr12','Prensaestopa 1/2"','Un',2,2250,0.19],
+    ['pr34','Prensaestopa 3/4"','Un',2,3300,0.19]]],
+   ['Cable AC y DC',[
+    ['pvr','Cable fotovoltaico 4 mm² rojo','m',4*Np,3500,0.19],
+    ['pvn','Cable fotovoltaico 4 mm² negro','m',4*Np,3500,0.19],
+    ['mc4','Juego terminales MC4','Un',4*q*(inv.mppt||2),5042,0.19],
+    ['c8','Cable Cu #8 AWG THHN','m',30,5630,0.19],
+    ['c6','Cable Cu #6 AWG THHN','m',90,7741,0.19],
+    ['c10t','Cable Cu #10 AWG tierra','m',4*Np,3781,0.19],
+    ['utp','Cable UTP cat 5','m',10,1500,0.19],
+    ['sold','Cable soldador No. 2','m',hasB?30:0,25704,0.19],
+    ['bor','Bornas Cu','Un',4,1814,0.19]]],
+   ['Tubería, ductos y accesorios',[
+    ['coraza','Coraza metálica 1"','m',0.2*Np,9832,0.19],
+    ['conc','Conectores rectos coraza 1"','Un',0.2*Np,7413,0.19],
+    ['imc','Tubería IMC 1" × 3 m','Un',4,65924,0.19],
+    ['cimc','Curva IMC 1"','Un',4,14622,0.19],
+    ['uimc','Unión IMC 1"','Un',4,2400,0.19],
+    ['emt','Tubería EMT 1" × 3 m','Un',4,39850,0.19],
+    ['cemt','Curva EMT 1"','Un',4,3150,0.19],
+    ['uemt','Unión EMT 1"','Un',4,1850,0.19],
+    ['marc','Marcación','Gb',1,100000,0.19]]],
+   ['Gestión y trámites',[
+    ['dis','Diseño eléctrico y estructural','Gb',1,1200000,0.19],
+    ['est','Estudio de conexión','Gb',R.acKW>100?1:0,4000000,0.19],
+    ['tor','Trámites ante el OR','Gb',S.inv.tipo==='offgrid'?0:1,850000,0.19],
+    ['upme','Trámites UPME','Gb',1,850000,0.19]]],
+   ['Instalación',[
+    ['mo','Mano de obra instalación eléctrica y puesta en servicio','Wp',R.Pp,+S.cap.mo||350,'aiu'],
+    ['izaje','Izaje de carga','Gb',0,500000,0]]],
+   ['RETIE y medición',[
+    ['retie','Certificación RETIE','Un',1,1300000,0.19],
+    ['med','Suministro, gestión y cambio de medidor bidireccional','Un',S.inv.tipo==='offgrid'?0:1,1780000,0.19]]]
+  ];
+}
+function capex(R){
+  const mg=+S.cap.margen||0.35,ov=S.cap.ov||{};const cats=[];let costo=0,costoIva=0,pv=0,pvIva=0;
+  for(const [nom,its] of itemsCapex(R)){
+    const rows=its.map(([id,d,u,q,cu,iva])=>{
+      const o=ov[id]||{};const Q=o.q!==undefined&&o.q!==''?+o.q:q,CU=o.cu!==undefined&&o.cu!==''?+o.cu:cu;
+      const ct=Q*CU,pvs=ct/(1-mg);
+      const ivaV=iva==='aiu'?pvs*0.05*0.19:pvs*iva,ivaC=iva==='aiu'?ct*0.05*0.19:ct*iva;
+      return {id,d,u,q:Q,cu:CU,qd:q,cud:cu,iva,ct,ctI:ct+ivaC,pv:pvs,pvI:pvs+ivaV,ov:o.q!==undefined||o.cu!==undefined}});
+    const s=k=>rows.reduce((a,r)=>a+r[k],0);
+    cats.push({nom,rows,ct:s('ct'),pv:s('pv'),pvI:s('pvI')});
+    costo+=s('ct');costoIva+=s('ctI');pv+=s('pv');pvIva+=s('pvI');
+  }
+  const extra=[['Estructuración y gerencia del proyecto',+S.cap.estr||0,0],['Comisión',+S.cap.com||0,0],['Imprevistos',+S.cap.imp||0,0.19]].map(([d,p,iva])=>{const ct=costo*p,pvs=ct/(1-mg);return {d,ct,pv:pvs,pvI:pvs*(1+iva)}});
+  const totalSin=pv+extra.reduce((a,e)=>a+e.pv,0),totalCon=pvIva+extra.reduce((a,e)=>a+e.pvI,0);
+  const costoTot=costo+extra.reduce((a,e)=>a+e.ct,0);
+  return {cats,extra,costo:costoTot,totalSin,totalCon,iva:totalCon-totalSin,porWp:totalCon/(R.Pp||1),utilidad:totalSin-costoTot};
+}
+
+/* ===================== ASISTENTE (razonamiento) ===================== */
+function razonar(R){
+  const M=R.msgs,add=(k,t,x,fix)=>(M[k]=M[k]||[]).push({t,x,fix});
+  // cliente
+  if(!S.cli.nombre)add('cliente','info','Falta el nombre del cliente. Sin él, la preventa no se puede guardar con un nombre reconocible.');
+  const c=CIUDADES[S.cli.ciudad];
+  if(c&&(Math.abs(c[0]-S.cli.lat)>0.6||Math.abs(c[1]-S.cli.lon)>0.6))add('cliente','warn',`Las coordenadas (${S.cli.lat}, ${S.cli.lon}) quedan lejos de ${S.cli.ciudad}. Las HSP dependen del sitio, así que revisa la ciudad o las coordenadas.`);
+  if(+S.fac.contrib!==+S.fac.contribSel&&S.fac.contribSel!==undefined)add('cliente','info',`La contribución aplicada (${pct(S.fac.contrib)}) es distinta a la del estrato elegido (${pct(+S.fac.contribSel)}).`,()=>{S.fac.contrib=+S.fac.contribSel});
+  // tarifa
+  const cu=+S.fac.cu,C=+S.fac.c;
+  if(!cu)add('tarifa','bad','No hay CU. Sin tarifa no se puede calcular el costo ni el ahorro.');
+  else if(cu<500||cu>1500)add('tarifa','warn',`Un CU de ${nf(cu,1)} $/kWh está fuera del rango normal en Colombia (unos 600 a 1.200). Verifica que no se haya escrito el valor sin decimales o con el componente equivocado.`);
+  else add('tarifa','ok',`CU de ${nf(cu,1)} $/kWh. Con la contribución, cada kWh comprado a la red cuesta ${money(R.cuEff)}.`);
+  if(C&&cu&&(C/cu<0.06||C/cu>0.3))add('tarifa','warn',`La comercialización (C) es el ${pct(C/cu)} del CU. Lo normal es entre 10% y 20%, así que revisa que C sea el componente correcto de la factura.`);
+  const mesT=String(S.fac.origen||'').match(/(\d{4})-(\d{2})/);
+  if(mesT){const meses=(new Date().getFullYear()-+mesT[1])*12+(new Date().getMonth()+1-+mesT[2]);if(meses>3)add('tarifa','warn',`La tarifa es de hace ${meses} meses. Las tarifas cambian cada mes, así que busca la publicación más reciente del operador.`)}
+  // consumo
+  if(R.cons.length<12)add('consumo','warn',`Solo hay ${R.cons.length} meses. Con menos de 12 no se ve la estacionalidad y el promedio puede quedar sesgado.`);
+  R.atipicos.forEach(m=>add('consumo','warn',`${m.mes}: ${nf(m.kwh)} kWh se sale del patrón (mediana ${nf(R.med)} kWh). Puede ser lectura estimada, un mes con la casa sola o una carga nueva. Confírmalo con el cliente antes de dimensionar con él.`));
+  const ult3=R.cons.slice(-3).reduce((a,m)=>a+(+m.kwh),0)/Math.max(1,Math.min(3,R.cons.length)),pri3=R.cons.slice(0,3).reduce((a,m)=>a+(+m.kwh),0)/Math.max(1,Math.min(3,R.cons.length));
+  if(R.cons.length>=9&&ult3>pri3*1.4){const n6=Math.min(6,R.cons.length);add('consumo','info',`El consumo viene subiendo: los últimos 3 meses promedian ${nf(ult3)} kWh y los primeros 3, ${nf(pri3)} kWh. Si el aumento es permanente (aire acondicionado nuevo, más personas), conviene promediar solo los últimos ${n6} meses.`,()=>{S.dim.nMeses=n6})}
+  add('consumo','ok',`Costo anual de energía: ${money(R.costoAnual)}, con un consumo de ${nf(R.consAnual)} kWh al año.`);
+  // dimensionamiento
+  if(R.hspProm<3.5||R.hspProm>6.8)add('dim','warn',`Las HSP promedio (${nf(R.hspProm,2)}) están fuera de lo esperado para Colombia (unas 4 a 6). Revisa la consulta a la NASA.`);
+  if(+S.dim.limite>1.5)add('dim','warn',`Un límite de ${pct(S.dim.limite)} genera muchos excedentes. Por encima del consumo, cada kWh se vende a precio de bolsa (unos ${money(S.fac.bolsa)}) y no a CU, así que la planta se paga más lento.`);
+  if(+S.dim.limite<0.7)add('dim','info',`Con un límite de ${pct(S.dim.limite)}, la planta cubre poco consumo. Sirve si hay restricción de área o de transformador.`);
+  add('dim','ok',`La planta debe producir ${nf(R.Ed,1)} kWh/día. Eso pide ${nf(R.PpReq/1000,2)} kWp, que con paneles de ${S.dim.panelW} W da ${R.Np} paneles (${nf(R.Pp/1000,2)} kWp). Cubre el ${pct(R.cobertura)} del consumo anual.`);
+  if(Math.abs(R.Pp-R.PpReq)/R.PpReq>0.08)add('dim','info',`Al redondear a ${R.Np} paneles, la potencia queda ${pct((R.Pp-R.PpReq)/R.PpReq)} por encima o por debajo de lo requerido. Con otro panel del catálogo el redondeo puede ajustar mejor.`);
+  // inversor
+  if(!R.inv)add('inv','bad','No hay inversores en el catálogo para esta combinación de tipo y fase. Cambia la fase o agrega el equipo en data/catalogo.json.');
+  else{
+    if(R.mejorInv)add('inv',S.inv.auto?'ok':'info',`${S.inv.auto?'Elegido':'Sugerido'}: ${R.mejorInv.q} × ${R.mejorInv.x.modelo}, la opción más económica (${mm(R.mejorInv.costo)} en inversores) con una relación DC/AC de ${nf(R.mejorInv.ratio,2)}.`,S.inv.auto?null:()=>{S.inv.auto=true});
+    if(R.Pp>R.dcMax)add('inv','bad',`La potencia pico (${nf(R.Pp/1000,1)} kWp) supera la entrada DC máxima (${nf(R.dcMax/1000,1)} kWp). Faltan inversores o hay que bajar paneles.`,()=>{S.inv.qty=Math.ceil(R.Pp/(R.inv.kw*1000*(1+(+S.inv.sobre||0.35))));S.inv.auto=false});
+    else if(R.dcac<0.8)add('inv','warn',`Relación DC/AC de ${nf(R.dcac,2)}: el inversor queda grande para la planta. Uno más pequeño ahorra dinero sin perder energía.`);
+    else add('inv','ok',`Relación DC/AC de ${nf(R.dcac,2)}, dentro del rango sano (0,8 a ${nf(1+(+S.inv.sobre||0.35),2)}).`);
+    if(R.panMPPT%1>0.34&&R.panMPPT%1<0.66)add('inv','info',`Salen ${nf(R.panMPPT,1)} paneles por string. Ajustar a un número par de paneles por string deja los MPPT balanceados.`);
+    if(S.cli.tipo==='Industrial'&&S.inv.fase==='bifasico')add('inv','warn','Un cliente industrial suele tener acometida trifásica. Confirma la conexión antes de elegir un inversor bifásico.');
+  }
+  if(S.inv.tipo!=='ongrid'){
+    add('inv','ok',`Baterías: ${R.nBat} × ${R.bat.modelo} = ${nf(R.capBat,1)} kWh útiles${S.bat.auto&&S.bat.modo!=='manual'?', la opción compatible más económica':''}. Energía a respaldar según el modo: total ${nf(R.eBat.total,1)}, noche ${nf(R.eBat.noche,1)}, pico ${nf(R.eBat.pico,1)} kWh/día.`);
+    if(S.inv.tipo==='offgrid'&&R.anios[0].unmet>0)add('inv','bad',`En off-grid quedan ${nf(R.anios[0].unmet)} kWh/año sin cubrir. Hacen falta más paneles, más baterías o un generador de respaldo.`);
+    const excAnual=R.anios[0].exc;if(S.inv.tipo==='hibrido'&&excAnual<R.capBat*365*0.3)add('inv','warn','Casi no sobra energía solar para cargar las baterías. Se cargarían de la red, sin ahorro. Revisa el límite de producción.');
+  }
+  // vigencia de precios de las cotizaciones
+  const hoy=new Date(),edad=x=>{const m=String(x?.fecha||'').match(/(\d{4})-(\d{2})/);return m?(hoy.getFullYear()-+m[1])*12+hoy.getMonth()+1-+m[2]:null};
+  [[R.inv,'inversor'],[S.inv.tipo!=='ongrid'?R.bat:null,'batería'],[CAT.paneles[S.dim.panel],'panel']].forEach(([x,n])=>{if(!x)return;const e=edad(x);
+    if(e!==null&&e>6)add('capex','warn',`El precio del ${n} (${x.modelo.split('·')[0].trim()}) viene de una cotización de hace ${e} meses (${x.cot}). Pide una actualizada a Energía & Movilidad antes de enviar.`);
+    if(x.costo==null&&x.usd)add('capex','info',`El ${n} está cotizado en dólares (USD ${nf(x.usd,2)}). Con TRM ${nf(+S.cap.trm||CAT.trm)} queda en ${money(costo(x))}. Ajusta la TRM del día.`)});
+  if(S.inv.tipo!=='ongrid'&&R.mejorBat&&(!S.bat.auto||S.bat.modo==='manual')&&R.mejorBat.i!=S.bat.idx)add('inv','info',`${S.bat.auto?'Batería elegida':'Sugerida'}: ${R.mejorBat.n} × ${R.mejorBat.x.modelo}, la opción más económica (${mm(R.mejorBat.costo)}) para respaldar ${nf(R.eBat[S.bat.modo]||0,1)} kWh/día con baterías ${R.inv?.bat==='hv'?'de alta tensión':'de baja tensión'} compatibles con el inversor.`,S.bat.auto?null:()=>{S.bat.auto=true});
+  if(R.inv?.sts&&S.inv.tipo!=='ongrid')add('inv','info','El GW50K-ET necesita el switch de transferencia estática (STS) para dar respaldo. Se agregó al CAPEX.');
+  if(S.inv.fase==='trifasico'&&R.qty>1&&S.inv.tipo==='ongrid')add('capex','info',`Con ${R.qty} inversores trifásicos y control de exportación, se usa un GoodWe SEC1000 en lugar de un smart meter por inversor. Está en el CAPEX con cantidad 0, así que súbela si aplica.`);
+  // área
+  if(+S.area.disp>0){
+    if(R.areaReq>+S.area.disp){const cab=Math.floor(+S.area.disp/((+S.dim.panelArea||2.5)*(+S.area.factor||1)));add('area','bad',`El proyecto necesita ${nf(R.areaReq)} m² y hay ${nf(S.area.disp)} m². Caben ${cab} paneles (${nf(cab*S.dim.panelW/1000,1)} kWp), que cubren cerca del ${pct(R.cobertura*cab/R.Np)} del consumo.`,()=>{S.dim.limite=Math.max(0.1,+(S.dim.limite*cab/R.Np).toFixed(2))})}
+    else add('area','ok',`Hay área suficiente: se usa el ${pct(R.areaReq/S.area.disp)} del espacio disponible.`);
+  }else add('area','info',`El proyecto necesita ${nf(R.areaReq)} m². Escribe el área disponible para validarla.`);
+  // trafo
+  if(S.inv.tipo==='offgrid')add('trafo','info','Sistema off-grid: la validación del transformador no aplica.');
+  else if(+S.trafo.disp>0){
+    if(R.acKW>+S.trafo.disp)add('trafo','bad',`Los inversores suman ${nf(R.acKW,1)} kW AC y el transformador solo tiene ${nf(S.trafo.disp,1)} kW disponibles. Opciones: limitar la exportación con el smart meter (cero inyección), bajar la potencia o pedir aumento de capacidad al OR.`);
+    else add('trafo','ok',`El transformador tiene capacidad: ${nf(R.acKW,1)} kW de ${nf(S.trafo.disp,1)} kW disponibles.`);
+    if(+S.trafo.kva>0&&R.acKW>0.15*S.trafo.kva)add('trafo','info',`La potencia AC es el ${pct(R.acKW/S.trafo.kva)} del transformador. Por encima del 15%, el OR puede pedir estudio de conexión.`);
+  }else add('trafo','info','Escribe la capacidad disponible que reporta el operador para validar la conexión.');
+  // capex
+  const refs=CAT.referencias.map(r=>r.conIva/r.wp),min=Math.min(...refs),max=Math.max(...refs);
+  if(R.capex.porWp<min*0.85)add('capex','warn',`${money(R.capex.porWp)}/Wp está por debajo de los proyectos anteriores (${money(min)} a ${money(max)}/Wp). Revisa que no falte un ítem o una cantidad.`);
+  else if(R.capex.porWp>max*1.15)add('capex','warn',`${money(R.capex.porWp)}/Wp está por encima de los proyectos anteriores (${money(min)} a ${money(max)}/Wp). Puede perder competitividad.`);
+  else add('capex','ok',`${money(R.capex.porWp)}/Wp con IVA, en el rango de proyectos anteriores (${money(min)} a ${money(max)}/Wp). Utilidad bruta: ${mm(R.capex.utilidad)}.`);
+  if(R.Pp<5000)add('capex','info','En plantas pequeñas, los costos fijos (diseño, trámites, RETIE, medidor) pesan mucho en el $/Wp.');
+  // opex
+  add('opex','ok',`Mantenimiento ${money(R.mant)}/año${+S.op.mantManual>0?' (valor manual)':' (2% de la inversión)'}. Los beneficios tributarios suman ${mm(R.benef.iva+R.benef.ded)}, más el escudo de la depreciación acelerada.`);
+  if(S.cli.tipo==='Residencial'&&(S.op.ded50||S.op.depAc))add('opex','warn','Un cliente residencial que no declara renta no aprovecha la deducción ni la depreciación. Deja solo el IVA para no inflar el retorno.',()=>{S.op.ded50=false;S.op.depAc=false});
+  if(S.cli.tipo!=='Residencial'&&!S.op.ded50&&!S.op.depAc)add('opex','info','Un cliente '+S.cli.tipo.toLowerCase()+' que declara renta puede usar la deducción del 50% y la depreciación acelerada, lo que mejora mucho el retorno.',()=>{S.op.ded50=true;S.op.depAc=true});
+  // producción
+  const a1=R.anios[0];
+  if(a1.prod>a1.cons*1.3)add('prod','warn',`La producción supera el consumo en ${pct(a1.prod/a1.cons-1)}. El sobrante se vende a bolsa, y la CREG 174 pone límites a la entrega de excedentes en algunos casos.`);
+  add('prod','ok',`Año 1: ${nf(a1.prod)} kWh producidos contra ${nf(a1.cons)} kWh consumidos. A 20 años la producción cae a ${nf(R.anios[19].prod)} kWh por la degradación.`);
+  // curva
+  add('curva','ok',`Autoconsumo directo ${pct(a1.auto/a1.cons)} del consumo; importación ${nf(a1.imp)} kWh/año; excedentes ${nf(a1.exc)} kWh/año (tipo 1: ${nf(a1.t1)}, tipo 2: ${nf(a1.t2)}).`);
+  if(a1.t2>a1.prod*0.25)add('curva','warn',`El ${pct(a1.t2/a1.prod)} de la producción termina como excedente tipo 2, pagado a bolsa. Una batería o un límite menor aprovecharía mejor esa energía.`);
+  const perf=S.cur.perfil||PERFIL_TIPO[S.cli.tipo];if(S.cli.tipo==='Residencial'&&/Oficina|Comercial/.test(perf))add('curva','info','La curva elegida es diurna pero el cliente es residencial. Si en el día no hay nadie en casa, la curva nocturna refleja mejor la realidad.');
+  // económico
+  if(R.payback===null)add('eco','bad','Con estos supuestos la inversión no se recupera en 20 años. Revisa la tarifa, el límite de producción o el CAPEX.');
+  else if(R.payback>8)add('eco','warn',`El retorno de ${nf(R.payback,1)} años es largo para el cliente. Los proyectos atractivos suelen quedar por debajo de 6 años.`);
+  else add('eco','ok',`Retorno en ${nf(R.payback,1)} años y TIR de ${pct(R.tir,1)}. Es un proyecto atractivo.`);
+}
+
+/* ===================== INTERFAZ ===================== */
+const STEPS=[...document.querySelectorAll('.step')];
+let cur=0,R;
+function nav(){ $('nav').innerHTML=STEPS.map((s,i)=>{const m=(R?.msgs[s.querySelector('[data-ia]')?.dataset.ia]||[]);const lvl=m.some(x=>x.t==='bad')?'var(--bad)':m.some(x=>x.t==='warn')?'var(--warn)':'var(--ok)';
+  return `<a href="#${s.id}" class="${i===cur?'on':''}" data-i="${i}"><i>${i+1}</i><span class="t">${esc(s.dataset.t)}</span><span class="st" style="background:${lvl}"></span></a>`}).join('')}
+function show(i){cur=Math.max(0,Math.min(STEPS.length-1,i));STEPS.forEach((s,k)=>s.classList.toggle('on',k===cur));nav();$('bPrev').disabled=cur===0;$('bNext').textContent=cur===STEPS.length-1?'Ir al inicio':'Siguiente';if(location.hash!=='#'+STEPS[cur].id)history.replaceState(null,'','#'+STEPS[cur].id);drawAll()}
+$('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();show(+a.dataset.i);window.scrollTo({top:0})});
+$('bPrev').onclick=()=>{show(cur-1);scrollTo({top:0})};$('bNext').onclick=()=>{show(cur===STEPS.length-1?0:cur+1);scrollTo({top:0})};
+
+function fillSelects(){
+  $('cli.ciudad').innerHTML=Object.keys(CIUDADES).map(c=>`<option>${esc(c)}</option>`).join('');
+  $('dim.panel').innerHTML=CAT.paneles.map((p,i)=>`<option value="${i}">${esc(p.modelo)}</option>`).join('');
+  $('bat.idx').innerHTML=CAT.baterias.map((p,i)=>`<option value="${i}">${esc(p.modelo)} · ${nf(p.kwh,1)} kWh</option>`).join('');
+  $('cur.perfil').innerHTML=['',...Object.keys(PERFILES),'Personalizada'].map(p=>`<option value="${esc(p)}">${p?esc(p):'Según tipo de cliente'}</option>`).join('');
+  $('cur.mes').innerHTML=MES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+}
+function bindInputs(){
+  document.querySelectorAll('[data-k]').forEach(el=>{const v=get(el.dataset.k);if(el.type==='checkbox')el.checked=!!v;else if(document.activeElement!==el)el.value=v??''});
+  $('inv.idx').innerHTML=R.lista.map(x=>`<option value="${x.i}">${esc(x.modelo)} · ${money(costo(x))}${esc(etiq(x))}</option>`).join('')||'<option>Sin equipos</option>';$('inv.idx').value=S.inv.idx;
+  $('bat.idx').innerHTML=R.batLista.map(x=>`<option value="${x.i}">${esc(x.modelo)} · ${money(costo(x))}${esc(etiq(x))}</option>`).join('');$('bat.idx').value=S.bat.idx;
+  $('inv.qty').value=S.inv.qty;$('bat.n').value=S.bat.n;
+}
+document.addEventListener('input',e=>{const k=e.target.dataset?.k;if(!k)return;let v=e.target.type==='checkbox'?e.target.checked:e.target.value;
+  if(e.target.type==='number'||/^(inv\.idx|dim\.panel|bat\.idx|cur\.mes)$/.test(k))v=v===''?'':+v;
+  put(k,v);
+  if(k==='inv.idx'||k==='inv.qty')S.inv.auto=false;
+  if(k==='bat.n')S.bat.modo='manual';
+  if(k==='bat.idx')S.bat.auto=false;
+  if(k==='fac.contribSel')S.fac.contrib=+v;
+  if(k==='dim.panel'){const p=CAT.paneles[v];S.dim.panelW=p.w;S.dim.panelArea=p.area}
+  if(k==='cli.tipo'&&!S.cur.perfil){}
+  if(k==='cli.ciudad'&&CIUDADES[v]){S.cli.lat=CIUDADES[v][0];S.cli.lon=CIUDADES[v][1]}
+  update(k)});
+let saveT;
+function update(changed){R=calc();bindInputs();render();clearTimeout(saveT);saveT=setTimeout(()=>{const ok=store.set('pv-actual',S);if(!ok){const c={...S,img:{}};store.set('pv-actual',c)}},400)}
+
+function msgs(){document.querySelectorAll('[data-ia]').forEach(box=>{const m=R.msgs[box.dataset.ia]||[];
+  box.innerHTML=m.length?'<h3 style="font-size:17px">Asistente técnico</h3>'+m.map((x,i)=>`<div class="msg ${x.t}"><i>${x.t==='ok'?'✓':x.t==='bad'?'!':x.t==='warn'?'!':'i'}</i><div>${esc(x.x)}${x.fix?`<br><button data-fix="${box.dataset.ia}:${i}">Aplicar sugerencia</button>`:''}</div></div>`).join(''):''})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(!b)return;const [k,i]=b.dataset.fix.split(':');R.msgs[k][+i].fix();update()});
+
+function render(){
+  $('hdrCliente').textContent=(S.cli.nombre||'Nueva preventa')+(S.cli.ciudad?' · '+S.cli.ciudad:'');
+  $('kPp').textContent=nf(R.Pp/1000,2)+' kWp';$('kNp').textContent=R.Np;$('kInv').textContent=mm(R.capex.totalCon);
+  $('kAh').textContent=mm(R.anios[0].ahorro);$('kPb').textContent=R.payback!==null?nf(R.payback,1)+' años':'> 20 años';$('kTir').textContent=pct(R.tir,1);
+  // consumo
+  $('tCons').innerHTML='<tr><th>Mes</th><th>kWh</th><th>Tarifa $/kWh (con contribución)</th><th>Costo</th></tr>'+R.cons.map((m,i)=>`<tr><td><input type="month" data-c="${i}" data-f="mes" value="${esc(m.mes)}" style="max-width:170px;text-align:left"></td><td><input type="number" data-c="${i}" data-f="kwh" value="${esc(m.kwh)}"></td><td>${nf(R.cuEff,2)}</td><td>${money(m.costo)}</td></tr>`).join('')+`<tr class="cat"><td>Últimos 12 meses</td><td>${nf(R.consAnual)}</td><td></td><td>${money(R.costoAnual)}</td></tr>`;
+  res('rCons',[[nf(R.prom)+' kWh','Promedio mensual ('+Math.min(+S.dim.nMeses,R.cons.length)+' meses)'],[nf(R.diario,1)+' kWh','Promedio diario'],[money(R.costoAnual/12),'Costo mensual promedio'],[money(R.costoAnual),'Costo anual']]);
+  // dim
+  $('hspBox').innerHTML=MES.map((m,i)=>`<label style="text-align:center">${m}<input type="number" step="0.01" data-h="${i}" value="${S.dim.hsp[i]}"></label>`).join('');
+  $('nasaLink').href=nasaUrl();$('nasaInfo').textContent='Fuente actual: '+S.dim.hspFuente+' · promedio '+nf(R.hspProm,2)+' h';
+  res('rDim',[[nf(R.Ed,1)+' kWh/día','Energía diaria a producir'],[nf(R.hspProm,2)+' h','HSP promedio'],[nf(R.PpReq/1000,2)+' kWp','Potencia requerida'],[R.Np+' paneles','Número de paneles'],[nf(R.Pp/1000,2)+' kWp','Potencia pico'],[nf(R.area,1)+' m²','Área de paneles']]);
+  // inv
+  res('rInv',R.inv?[[R.qty+' × '+R.inv.kw+' kW',R.inv.modelo],[nf(R.acKW,1)+' kW','Potencia AC'],[nf(R.dcMax/1000,1)+' kWp','Entrada DC máxima'],[nf(R.dcac,2),'Relación DC/AC'],[nf(R.panMPPT,1),'Paneles por string aprox.']]:[]);
+  $('pBat').hidden=S.inv.tipo==='ongrid';
+  res('rBat',[[R.nBat+(R.nBat===1?' batería':' baterías'),R.bat.modelo],[nf(R.capBat,1)+' kWh','Capacidad útil'],[nf(R.eBat[S.bat.modo]??R.capBat,1)+' kWh/día','Energía a respaldar']]);
+  // área / trafo
+  $('areaReq').value=nf(R.areaReq,1);$('trafoAC').value=nf(R.acKW,1)+' kW';$('trafoEq').value=`${R.qty} inversor(es)${R.nBat?' · '+R.nBat+' baterías':''}`;
+  // capex
+  let h='<tr><th>Ítem</th><th>Un</th><th>Cantidad</th><th>Costo unitario</th><th>IVA</th><th>Costo total</th><th>Venta sin IVA</th><th>Venta con IVA</th></tr>';
+  R.capex.cats.forEach(c=>{h+=`<tr class="cat"><td>${esc(c.nom)}</td><td></td><td></td><td></td><td></td><td>${money(c.ct)}</td><td>${money(c.pv)}</td><td>${money(c.pvI)}</td></tr>`;
+    c.rows.forEach(r=>{h+=`<tr${r.q?'':' style="opacity:.5"'}><td style="white-space:normal;min-width:220px">${esc(r.d)}</td><td>${r.u}</td><td><input type="number" data-o="${r.id}" data-f="q" value="${+r.q.toFixed(2)}" title="Calculado: ${nf(r.qd,2)}"></td><td><input type="number" data-o="${r.id}" data-f="cu" value="${Math.round(r.cu)}"></td><td>${r.iva==='aiu'?'AIU':pct(r.iva)}</td><td>${money(r.ct)}</td><td>${money(r.pv)}</td><td>${money(r.pvI)}</td></tr>`})});
+  R.capex.extra.forEach(e=>h+=`<tr class="cat"><td>${esc(e.d)}</td><td>%</td><td></td><td></td><td></td><td>${money(e.ct)}</td><td>${money(e.pv)}</td><td>${money(e.pvI)}</td></tr>`);
+  h+=`<tr class="cat"><td>Total</td><td></td><td></td><td></td><td></td><td>${money(R.capex.costo)}</td><td>${money(R.capex.totalSin)}</td><td>${money(R.capex.totalCon)}</td></tr>`;
+  $('tCapex').innerHTML=h;
+  res('rCapex',[[mm(R.capex.totalSin),'Total sin IVA'],[mm(R.capex.iva),'IVA'],[mm(R.capex.totalCon),'Total con IVA'],[money(R.capex.porWp),'Precio por Wp con IVA'],[mm(R.capex.costo),'Costo'],[mm(R.capex.utilidad),'Utilidad bruta']]);
+  const refs=[...CAT.referencias.map(r=>({n:r.proyecto,v:r.conIva/r.wp})),{n:'Esta preventa',v:R.capex.porWp,me:1}],mx=Math.max(...refs.map(r=>r.v));
+  $('refs').innerHTML=refs.map(r=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 2fr auto;gap:10px;align-items:center;font-size:14px;margin:4px 0"><span>${esc(r.n)}</span><span style="background:var(--pale);height:14px;border-radius:3px"><span style="display:block;height:100%;width:${r.v/mx*100}%;background:${r.me?'var(--co)':'#8fa3e8'};border-radius:3px"></span></span><b>${money(r.v)}</b></div>`).join('');
+  // opex
+  res('rOpex',[[money(R.mant),'Mantenimiento año 1'],[money(+S.op.oper),'Operación año 1'],[mm(R.benef.iva),'IVA recuperable'],[mm(R.benef.ded),'Ahorro por deducción 50%'],[mm(R.benef.dep),'Escudo depreciación (3 años)']]);
+  // prod
+  let t='<tr><th>Año</th><th>Producción kWh</th><th>Consumo kWh</th><th>Cobertura</th><th>Autoconsumo</th><th>Importación</th><th>Excedentes</th><th>Ahorro</th></tr>';
+  R.anios.forEach(a=>t+=`<tr><td>${a.y}</td><td>${nf(a.prod)}</td><td>${nf(a.cons)}</td><td>${pct(a.prod/a.cons)}</td><td>${nf(a.auto)}</td><td>${nf(a.imp)}</td><td>${nf(a.exc)}</td><td>${money(a.ahorro)}</td></tr>`);
+  $('tProd').innerHTML=t;
+  // curva
+  const pu=S.cur.perfil==='Personalizada'&&S.cur.custom?S.cur.custom:(PERFILES[S.cur.perfil]||PERFILES[PERFIL_TIPO[S.cli.tipo]]);
+  if(!$('puBox').contains(document.activeElement))$('puBox').innerHTML=pu.map((v,i)=>`<label style="text-align:center">${i}h<input type="number" step="0.001" data-pu="${i}" value="${+v.toFixed(4)}"></label>`).join('');
+  let l='<tr><th>Mes</th><th>Consumo</th><th>Producción</th><th>Autoconsumo</th><th>Importación</th><th>Exc. tipo 1</th><th>Imp. sin crédito</th><th>Exc. tipo 2</th><th>Sin planta</th><th>Con planta</th><th>Ahorro</th></tr>';
+  R.liq1.forEach(r=>l+=`<tr><td>${MES[r.m]}</td><td>${nf(r.cons)}</td><td>${nf(r.prod)}</td><td>${nf(r.auto)}</td><td>${nf(r.imp)}</td><td>${nf(r.t1)}</td><td>${nf(r.sin)}</td><td>${nf(r.t2)}</td><td>${money(r.base)}</td><td>${money(r.solar)}</td><td>${money(r.ahorro)}</td></tr>`);
+  const a=R.anios[0];l+=`<tr class="cat"><td>Año 1</td><td>${nf(a.cons)}</td><td>${nf(a.prod)}</td><td>${nf(a.auto)}</td><td>${nf(a.imp)}</td><td>${nf(a.t1)}</td><td>${nf(a.sin)}</td><td>${nf(a.t2)}</td><td>${money(a.base)}</td><td>${money(a.solar)}</td><td>${money(a.ahorro)}</td></tr>`;
+  $('tLiq').innerHTML=l;
+  // eco
+  $('conclusion').textContent=`Planta de ${nf(R.Pp/1000,2)} kWp (${R.Np} paneles de ${S.dim.panelW} W) ${S.inv.tipo==='ongrid'?'on-grid':S.inv.tipo==='hibrido'?'híbrida con '+R.nBat+' baterías':'off-grid con '+R.nBat+' baterías'} por ${mm(R.capex.totalCon)} con IVA. Ahorra ${mm(R.anios[0].ahorro)} el primer año (${pct(R.anios[0].ahorro/R.anios[0].base)} de la factura) y se paga en ${R.payback!==null?nf(R.payback,1)+' años':'más de 20 años'}.`;
+  res('rEco',[[mm(R.capex.totalSin),'Inversión sin IVA'],[mm(R.capex.totalCon),'Inversión con IVA'],[mm(R.anios[0].ahorro),'Ahorro año 1'],[mm(R.anios.reduce((s,a)=>s+a.ahorro,0)),'Ahorro a 20 años'],[R.payback!==null?nf(R.payback,1)+' años':'> 20','Retorno simple'],[mm(R.vpn),'VPN'],[pct(R.tir,1),'TIR'],[nf(R.anios.reduce((s,a)=>s+a.prod,0)*0.000126*1000/1000,1)+' t','CO₂ evitado en 20 años']]);
+  let f='<tr><th>Año</th><th>Ahorro</th><th>OPEX</th><th>Beneficios</th><th>Flujo neto</th><th>Acumulado</th></tr>';
+  R.flujo.forEach(x=>f+=`<tr><td>${x.y}</td><td>${money(x.ahorro)}</td><td>${money(x.op)}</td><td>${money(x.ben)}</td><td>${money(x.neto)}</td><td>${money(x.acum)}</td></tr>`);
+  $('tEco').innerHTML=f;
+  msgs();nav();drawAll();lista();
+  if(S.img.factura){$('imgFactura').src=S.img.factura;$('imgFactura').hidden=false}else $('imgFactura').hidden=true;
+  if(S.img.area){$('imgArea').src=S.img.area;$('imgArea').hidden=false}else $('imgArea').hidden=true;
+  if(S.img.trafo){$('imgTrafo').src=S.img.trafo;$('imgTrafo').hidden=false}else $('imgTrafo').hidden=true;
+}
+function res(id,arr){$(id).innerHTML=arr.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}
+
+// tabla de consumos, HSP, CAPEX, PU: entradas especiales
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.c!==undefined){const m=S.cons[+t.dataset.c];m[t.dataset.f]=t.dataset.f==='kwh'?+t.value:t.value;update()}
+  if(t.dataset.h!==undefined){S.dim.hsp[+t.dataset.h]=+t.value;S.dim.hspFuente='Manual';update()}
+  if(t.dataset.o!==undefined){const o=S.cap.ov[t.dataset.o]=S.cap.ov[t.dataset.o]||{};o[t.dataset.f]=t.value===''?undefined:+t.value;update()}
+  if(t.dataset.pu!==undefined){const base=[...(S.cur.perfil==='Personalizada'&&S.cur.custom?S.cur.custom:(PERFILES[S.cur.perfil]||PERFILES[PERFIL_TIPO[S.cli.tipo]]))];base[+t.dataset.pu]=+t.value;S.cur.custom=base;S.cur.perfil='Personalizada';update()}
+});
+$('bAddMes').onclick=()=>{const l=S.cons.at(-1);let [y,m]=(l?.mes||'2026-00').split('-').map(Number);m++;if(m>12){m=1;y++}S.cons.push({mes:y+'-'+String(m).padStart(2,'0'),kwh:Math.round(R.prom)});update()};
+$('bDelMes').onclick=()=>{if(S.cons.length>1)S.cons.pop();update()};
+$('bPegar').onclick=()=>{const v=$('pegarCons').value.split(/[\s,;]+/).map(x=>+x.replace(/\./g,'')).filter(x=>x>0);if(!v.length)return;const fin=S.cons.at(-1)?.mes||'2026-12';let [y,m]=fin.split('-').map(Number);const out=[];for(let i=v.length-1;i>=0;i--){out.unshift({mes:y+'-'+String(m).padStart(2,'0'),kwh:v[i]});m--;if(m<1){m=12;y--}}S.cons=out;$('pegarCons').value='';update()};
+
+/* ===================== NASA POWER ===================== */
+function nasaUrl(){return `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${+S.cli.lon}&latitude=${+S.cli.lat}&format=JSON`}
+function leerNasa(j){const p=j?.properties?.parameter?.ALLSKY_SFC_SW_DWN;if(!p)throw new Error('formato');const k=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];const v=k.map(x=>+p[x]);if(v.some(x=>!(x>0&&x<12)))throw new Error('valores');S.dim.hsp=v.map(x=>+x.toFixed(2));S.dim.hspFuente=`NASA POWER (${(+S.cli.lat).toFixed(3)}, ${(+S.cli.lon).toFixed(3)})`;update()}
+$('bNasa').onclick=async()=>{$('nasaInfo').textContent='Consultando NASA POWER…';try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(nasaUrl(),{signal:ctl.signal});clearTimeout(tm);leerNasa(await r.json())}catch(e){$('nasaInfo').textContent='No se pudo consultar desde aquí. Abre el enlace de abajo y pega la respuesta.';document.querySelector('#s-dim details').open=true}};
+$('bNasaPaste').onclick=()=>{try{leerNasa(JSON.parse($('nasaPaste').value));$('nasaPaste').value=''}catch(e){$('nasaInfo').textContent='No reconocí la respuesta. Copia el texto completo que muestra la página de la NASA.'}};
+
+/* ===================== TARIFAS ===================== */
+function tarifas(){const loc=store.get('pv-tarifas-local')||[];const T=JSON.parse(JSON.stringify(TAR));
+  loc.forEach(n=>{let o=T.operadores.find(x=>x.nombre.toLowerCase()===n.or.toLowerCase());if(!o){o={id:n.or.toLowerCase(),nombre:n.or,tarifas:[]};T.operadores.push(o)}
+    let t=o.tarifas.find(x=>x.nivel===n.nivel&&x.propiedad===n.prop);if(!t){t={nivel:n.nivel,propiedad:n.prop,historico:[]};o.tarifas.push(t)}
+    t.historico=t.historico.filter(h=>h.mes!==n.mes).concat({mes:n.mes,cu:n.cu,c:n.c}).sort((a,b)=>a.mes<b.mes?-1:1)});return T}
+function tarUI(keep){const T=tarifas();const orV=keep?$('tOR').value:null;
+  $('tOR').innerHTML=T.operadores.map((o,i)=>`<option value="${i}">${esc(o.nombre)}${o.tarifas.length?'':' · sin datos'}</option>`).join('');if(orV!==null)$('tOR').value=orV;
+  tarNivel()}
+function tarNivel(){const T=tarifas(),o=T.operadores[+$('tOR').value||0];$('tNivel').innerHTML=(o?.tarifas||[]).map((t,i)=>`<option value="${i}">${esc(t.nivel)} · ${esc(t.propiedad)}</option>`).join('')||'<option>Sin tarifas cargadas</option>';tarMes()}
+function tarMes(){const T=tarifas(),o=T.operadores[+$('tOR').value||0],t=o?.tarifas[+$('tNivel').value||0];const h=[...(t?.historico||[])].reverse();
+  $('tMes').innerHTML=h.map(x=>`<option value="${esc(x.mes)}">${esc(x.mes)} · CU ${nf(x.cu,2)}${x.c?' · C '+nf(x.c,2):''}</option>`).join('')||'<option>—</option>';
+  $('tInfo').textContent=o&&!o.tarifas.length?`${o.nombre} todavía no tiene tarifas en la tabla. Agrégalas abajo con la publicación mensual del operador.`:''}
+$('tOR').onchange=tarNivel;$('tNivel').onchange=tarMes;
+$('bUsarTarifa').onclick=()=>{const T=tarifas(),o=T.operadores[+$('tOR').value],t=o?.tarifas[+$('tNivel').value],h=t?.historico.find(x=>x.mes===$('tMes').value);if(!h)return;
+  S.fac.cu=h.cu;let c=h.c;let nota='';if(!c){const prev=[...t.historico].reverse().find(x=>x.c);c=prev?.c??S.fac.c;nota=' (C del último mes con dato)'}S.fac.c=c;S.fac.origen=`${o.nombre} ${t.nivel} ${t.propiedad} · ${h.mes}${nota}`;update()};
+$('bAddTarifa').onclick=()=>{const n={or:$('nOR').value.trim(),nivel:$('nNivel').value.trim()||'N1',prop:$('nProp').value.trim()||'OR propietario',mes:$('nMes').value,cu:+$('nCu').value,c:+$('nC').value||null};
+  if(!n.or||!n.mes||!n.cu){$('tInfo').textContent='Para agregar: operador, mes y CU son obligatorios.';return}
+  const loc=store.get('pv-tarifas-local')||[];loc.push(n);store.set('pv-tarifas-local',loc);tarUI();$('tInfo').textContent=`Agregado ${n.or} ${n.nivel} ${n.mes}.`};
+$('bExpTarifas').onclick=async()=>{const T=tarifas();T.actualizado=new Date().toLocaleDateString('sv');try{await navigator.clipboard.writeText(JSON.stringify(T,null,1));$('tInfo').textContent='JSON copiado. Pégalo en data/tarifas.json del repositorio.'}catch(e){dlg('tarifas.json',`<textarea style="min-height:300px">${esc(JSON.stringify(T,null,1))}</textarea>`)}};
+$('cfgUrl').value=store.get('pv-cfg-url')||'';
+$('cfgUrl').onchange=()=>{store.set('pv-cfg-url',$('cfgUrl').value.trim());cargarDatos()};
+async function cargarDatos(){
+  const url=store.get('pv-cfg-url')||'data/tarifas.json';
+  try{const r=await fetch(url,{cache:'no-store'});if(r.ok){TAR=await r.json();tarUI()}}catch(e){}
+  try{const r=await fetch('data/catalogo.json',{cache:'no-store'});if(r.ok){CAT=await r.json();fillSelects();update()}}catch(e){}
+}
+
+/* ===================== FOTOS ===================== */
+function foto(inp,key){$(inp).onchange=async()=>{const f=$(inp).files[0];if(!f)return;const img=new Image();img.src=URL.createObjectURL(f);await img.decode();const s=Math.min(1,1200/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.img[key]=c.toDataURL('image/jpeg',0.75);update()}}
+foto('fFactura','factura');foto('fArea','area');foto('fTrafo','trafo');
+
+/* ===================== GRÁFICAS ===================== */
+function bars(svg,labels,series,opt={}){
+  const W=svg.clientWidth||600,H=svg.clientHeight||260,pl=54,pr=opt.right?60:12,pt=12,pb=28;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const iw=W-pl-pr,ih=H-pt-pb,n=labels.length,bs=series.filter(s=>!s.line),gw=iw/n,bw=Math.max(2,(gw*0.75)/Math.max(1,bs.length));
+  const max=Math.max(1,...bs.flatMap(s=>s.v));const ink=getComputedStyle(document.body).color;
+  let g='';for(let k=0;k<=4;k++){const y=pt+ih-ih*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="${ink}" stroke-opacity=".12"/><text x="${pl-6}" y="${y+4}" font-size="11" text-anchor="end" fill="${ink}" fill-opacity=".7">${esc(opt.fmt?opt.fmt(max*k/4):nf(max*k/4))}</text>`}
+  bs.forEach((s,j)=>s.v.forEach((v,i)=>{const h=Math.max(0,v)/max*ih;g+=`<rect x="${pl+i*gw+gw*0.125+j*bw}" y="${pt+ih-h}" width="${bw-1}" height="${h}" fill="${s.c}" rx="2"><title>${esc(labels[i])}: ${nf(v)}</title></rect>`}));
+  series.filter(s=>s.line).forEach(s=>{const m2=s.max||Math.max(1,...s.v);const pts=s.v.map((v,i)=>`${pl+i*gw+gw/2},${pt+ih-v/m2*ih}`).join(' ');g+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`+s.v.map((v,i)=>`<circle cx="${pl+i*gw+gw/2}" cy="${pt+ih-v/m2*ih}" r="3" fill="${s.c}"/>`).join('');
+    if(opt.right)for(let k=0;k<=4;k++)g+=`<text x="${W-pr+6}" y="${pt+ih-ih*k/4+4}" font-size="11" fill="${ink}" fill-opacity=".7">${esc(opt.right(m2*k/4))}</text>`});
+  const step=Math.ceil(n/12);labels.forEach((l,i)=>{if(i%step===0)g+=`<text x="${pl+i*gw+gw/2}" y="${H-8}" font-size="11" text-anchor="middle" fill="${ink}" fill-opacity=".7">${esc(l)}</text>`});
+  svg.innerHTML=g;
+}
+function line(svg,labels,series,opt={}){
+  const W=svg.clientWidth||600,H=svg.clientHeight||260,pl=64,pr=12,pt=12,pb=28;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);const ink=getComputedStyle(document.body).color;
+  const all=series.flatMap(s=>s.v),max=Math.max(...all,1),min=Math.min(...all,0),n=labels.length,x=i=>pl+i*(W-pl-pr)/(n-1),y=v=>pt+(H-pt-pb)*(1-(v-min)/(max-min||1));
+  let g='';for(let k=0;k<=4;k++){const v=min+(max-min)*k/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${ink}" stroke-opacity=".12"/><text x="${pl-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="${ink}" fill-opacity=".7">${esc(opt.fmt?opt.fmt(v):nf(v))}</text>`}
+  if(min<0)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="${ink}" stroke-opacity=".5"/>`;
+  series.forEach(s=>{if(s.area)g+=`<polygon points="${x(0)},${y(Math.max(min,0))} ${s.v.map((v,i)=>x(i)+','+y(v)).join(' ')} ${x(n-1)},${y(Math.max(min,0))}" fill="${s.c}" fill-opacity=".25"/>`;g+=`<polyline points="${s.v.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`});
+  const step=Math.ceil(n/12);labels.forEach((l,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="${ink}" fill-opacity=".7">${esc(l)}</text>`});
+  svg.innerHTML=g;
+}
+function drawAll(){if(!R)return;const id=STEPS[cur].id;const css=getComputedStyle(document.documentElement),co='#1240e0',sun='#ffb000',ok=css.getPropertyValue('--ok').trim()||'#0a7a3d';
+  if(id==='s-consumo')bars($('chCons'),R.cons.map(m=>{const k=+String(m.mes).slice(5,7)-1;return (MES[k]||'')+' '+String(m.mes).slice(2,4)}),[{v:R.cons.map(m=>+m.kwh),c:co},{v:R.cons.map(m=>m.costo),c:sun,line:true}],{right:v=>'$'+nf(v/1000)+'k'});
+  if(id==='s-prod')bars($('chProd'),MES,[{v:R.anios[0]?R.liq1.map(r=>r.prod):[],c:sun},{v:R.liq1.map(r=>r.cons),c:co}]);
+  if(id==='s-curva'){const r=R.liq1[+S.cur.mes||0];if(r)line($('chCurva'),[...Array(24).keys()].map(h=>h+'h'),[{v:r.h.map(x=>x.c),c:co},{v:r.h.map(x=>x.p),c:sun,area:true},...(R.nBat?[{v:r.h.map(x=>x.soc),c:'#0a7a3d'}]:[])],{fmt:v=>nf(v,1)})}
+  if(id==='s-eco')line($('chEco'),R.flujo.map(f=>'A'+f.y),[{v:R.flujo.map(f=>f.acum),c:co,area:true}],{fmt:v=>nf(v/1e6)+' M'});
+}
+new ResizeObserver(()=>drawAll()).observe(document.querySelector('.wrap'));
+
+/* ===================== GUARDAR / ENVIAR ===================== */
+function lista(){const L=store.get('pv-lista')||{};const sel=$('lista');const ops=Object.values(L).sort((a,b)=>b.t-a.t);
+  sel.innerHTML='<option value="">Preventas guardadas ('+ops.length+')</option>'+ops.map(p=>`<option value="${esc(p.S.id)}"${p.S.id===S.id?' selected':''}>${esc(p.S.cli.nombre||'Sin nombre')} · ${new Date(p.t).toLocaleDateString('es-CO')}</option>`).join('')}
+$('bGuardar').onclick=()=>{const L=store.get('pv-lista')||{};L[S.id]={t:Date.now(),S};if(!store.set('pv-lista',L)){const S2={...S,img:{}};L[S.id]={t:Date.now(),S:S2};store.set('pv-lista',L);dlg('Guardado sin fotos','<p>El navegador no tiene espacio para las fotos. Se guardaron los datos. Exporta el .json para conservar todo.</p>')}else{$('bGuardar').textContent='Guardado ✓';setTimeout(()=>$('bGuardar').textContent='Guardar',1500)}lista()};
+$('lista').onchange=()=>{const L=store.get('pv-lista')||{};const p=L[$('lista').value];if(p){S=Object.assign(defaults(),JSON.parse(JSON.stringify(p.S)));update()}};
+$('bNuevo').onclick=()=>{S=defaults();S.cons=S.cons.map(m=>({...m}));update();show(0)};
+function resumen(){const a=R.anios[0];return [
+ `PREVENTA SOLAR · ${S.cli.nombre||'Cliente'} · NIC ${S.cli.nic||'—'}`,`${S.cli.ciudad} · ${S.cli.dir||''}`,'',
+ `Consumo promedio: ${nf(R.prom)} kWh/mes · costo anual actual ${money(R.costoAnual)}`,`Tarifa: CU ${nf(S.fac.cu,2)} $/kWh · C ${nf(S.fac.c,2)} · ${S.fac.origen}`,'',
+ `Sistema: ${S.inv.tipo==='ongrid'?'On-grid':S.inv.tipo==='hibrido'?'Híbrido':'Off-grid'} ${S.inv.fase}`,`Potencia pico: ${nf(R.Pp/1000,2)} kWp · ${R.Np} paneles de ${S.dim.panelW} W`,
+ `Inversor: ${R.qty} × ${R.inv?.modelo||'—'}`,R.nBat?`Baterías: ${R.nBat} × ${R.bat.modelo}`:'',`Área requerida: ${nf(R.areaReq,1)} m²`,'',
+ `Inversión sin IVA: ${money(R.capex.totalSin)}`,`IVA: ${money(R.capex.iva)}`,`Inversión con IVA: ${money(R.capex.totalCon)} (${money(R.capex.porWp)}/Wp)`,'',
+ `Producción año 1: ${nf(a.prod)} kWh · cobertura ${pct(a.prod/a.cons)}`,`Ahorro año 1: ${money(a.ahorro)} · ahorro a 20 años ${money(R.anios.reduce((s,x)=>s+x.ahorro,0))}`,
+ `Retorno simple: ${R.payback!==null?nf(R.payback,1)+' años':'> 20 años'} · TIR ${pct(R.tir,1)} · VPN ${money(R.vpn)}`,`Mantenimiento anual: ${money(R.mant)}`].filter(x=>x!=='').join('\n')}
+$('bCopiar').onclick=async()=>{try{await navigator.clipboard.writeText(resumen());$('envioNota').textContent='Resumen copiado. Pégalo en el correo o en WhatsApp.'}catch(e){dlg('Resumen',`<textarea style="min-height:320px">${esc(resumen())}</textarea>`)}};
+$('bImprimir').onclick=()=>{try{window.print()}catch(e){}};
+function bajar(nombre,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+const nombreArch=ext=>('Preventa '+(S.cli.nombre||'cliente')).replace(/[^\p{L}\p{N} _-]/gu,'').trim()+'.'+ext;
+$('bExpJson').onclick=()=>bajar(nombreArch('json'),new Blob([JSON.stringify(S)],{type:'application/json'}));
+$('fImp').onchange=async()=>{try{const j=JSON.parse(await $('fImp').files[0].text());S=Object.assign(defaults(),j);update();show(0)}catch(e){dlg('No se pudo importar','<p>El archivo no es una preventa válida.</p>')}};
+$('bExcel').onclick=async()=>{$('envioNota').textContent='Preparando Excel…';
+  try{if(!window.XLSX)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+  const wb=XLSX.utils.book_new(),ad=(n,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),n);
+  ad('Resumen',resumen().split('\n').map(l=>[l]));
+  ad('Consumos',[['Mes','kWh','Tarifa con contribución','Costo'],...R.cons.map(m=>[m.mes,+m.kwh,R.cuEff,m.costo])]);
+  ad('Calculos',[['Concepto','Valor'],['Promedio mensual kWh',R.prom],['Promedio diario kWh',R.diario],['Límite de producción',+S.dim.limite],['Energía diaria Ed kWh',R.Ed],['HSP promedio',R.hspProm],['PR',+S.dim.pr],['Potencia requerida W',R.PpReq],['Panel W',+S.dim.panelW],['Paneles',R.Np],['Potencia pico W',R.Pp],['Inversor',R.inv?.modelo],['Cantidad inversores',R.qty],['Relación DC/AC',R.dcac],['Baterías',R.nBat],['Área m²',R.areaReq],...MES.map((m,i)=>['HSP '+m,S.dim.hsp[i]])]);
+  ad('Capex',[['Categoría','Ítem','Un','Cantidad','Costo unitario','IVA','Costo total','Venta sin IVA','Venta con IVA'],...R.capex.cats.flatMap(c=>c.rows.map(r=>[c.nom,r.d,r.u,r.q,r.cu,r.iva==='aiu'?'AIU':r.iva,r.ct,r.pv,r.pvI])),...R.capex.extra.map(e=>['',e.d,'%','','','',e.ct,e.pv,e.pvI]),['','Total','','','','',R.capex.costo,R.capex.totalSin,R.capex.totalCon]]);
+  ad('Produccion',[['Año','Producción kWh','Consumo kWh','Autoconsumo','Importación','Excedentes','Exc T1','Exc T2','Costo sin planta','Costo con planta','Ahorro'],...R.anios.map(a=>[a.y,a.prod,a.cons,a.auto,a.imp,a.exc,a.t1,a.t2,a.base,a.solar,a.ahorro])]);
+  ad('Liquidacion',[['Mes','Consumo','Producción','Autoconsumo','Importación','Exc T1','Imp sin crédito','Exc T2','Sin planta','Con planta','Ahorro'],...R.liq1.map(r=>[MES[r.m],r.cons,r.prod,r.auto,r.imp,r.t1,r.sin,r.t2,r.base,r.solar,r.ahorro])]);
+  ad('Flujo',[['Año','Ahorro','OPEX','Beneficios','Neto','Acumulado'],...R.flujo.map(f=>[f.y,f.ahorro??'',f.op??'',f.ben??'',f.neto,f.acum])]);
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});bajar(nombreArch('xlsx'),new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));$('envioNota').textContent='Excel generado.'}
+  catch(e){$('envioNota').textContent='No se pudo generar el Excel en este entorno. En GitHub Pages funciona; aquí usa Copiar resumen.'}};
+function dlg(t,html){$('dlgT').textContent=t;$('dlgB').innerHTML=html;$('dlg').classList.add('on')}
+$('dlgX').onclick=()=>$('dlg').classList.remove('on');
+
+/* ===================== ARRANQUE ===================== */
+fillSelects();tarUI();
+R=calc();bindInputs();render();
+const h=STEPS.findIndex(s=>'#'+s.id===location.hash);show(h>=0?h:0);
+addEventListener('hashchange',()=>{const i=STEPS.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)show(i)});
+cargarDatos();
+}
+</script>
+</body>
+</html>

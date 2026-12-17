@@ -1,0 +1,236 @@
+{
+ "_nota": "Tarifas por operador de red (COP/kWh). Actualice cada mes con las publicaciones del OR. cu = Costo Unitario, c = componente de comercialización. Edite este archivo en GitHub o exporte desde la app.",
+ "actualizado": "2026-12-17",
+ "operadores": [
+  {
+   "id": "aire",
+   "nombre": "Air-e",
+   "tarifas": [
+    {
+     "nivel": "N1",
+     "propiedad": "OR propietario",
+     "historico": [
+      {
+       "mes": "2024-01",
+       "cu": 972.47,
+       "c": 137.38
+      },
+      {
+       "mes": "2024-02",
+       "cu": 975.85,
+       "c": 136.72
+      },
+      {
+       "mes": "2024-03",
+       "cu": 1003.02,
+       "c": 145.76
+      },
+      {
+       "mes": "2024-04",
+       "cu": 945.9659,
+       "c": 147.0412
+      },
+      {
+       "mes": "2024-05",
+       "cu": 949.84,
+       "c": 139.18
+      },
+      {
+       "mes": "2024-06",
+       "cu": 881.59,
+       "c": 135.95
+      },
+      {
+       "mes": "2024-07",
+       "cu": 859.24,
+       "c": 128.91
+      },
+      {
+       "mes": "2024-08",
+       "cu": 807.28,
+       "c": 125.95
+      },
+      {
+       "mes": "2024-09",
+       "cu": 855.04,
+       "c": 128.92
+      },
+      {
+       "mes": "2024-10",
+       "cu": 854.84,
+       "c": 135.29
+      },
+      {
+       "mes": "2024-11",
+       "cu": 907.23,
+       "c": 139
+      },
+      {
+       "mes": "2024-12",
+       "cu": 907.2,
+       "c": 147.13
+      },
+      {
+       "mes": "2025-01",
+       "cu": 907.22,
+       "c": 154.2
+      },
+      {
+       "mes": "2025-02",
+       "cu": 943.46,
+       "c": 159.19
+      },
+      {
+       "mes": "2025-03",
+       "cu": 943.5,
+       "c": 156.6
+      },
+      {
+       "mes": "2025-04",
+       "cu": 943.46,
+       "c": 160.06
+      },
+      {
+       "mes": "2025-05",
+       "cu": 943.46,
+       "c": 154.89
+      },
+      {
+       "mes": "2025-06",
+       "cu": 938.16,
+       "c": 153.61
+      },
+      {
+       "mes": "2025-07",
+       "cu": 885.71,
+       "c": 151.97
+      },
+      {
+       "mes": "2025-08",
+       "cu": 885.7,
+       "c": 132.7
+      },
+      {
+       "mes": "2025-09",
+       "cu": 795,
+       "c": 133.16
+      },
+      {
+       "mes": "2025-10",
+       "cu": 795,
+       "c": 121.2
+      },
+      {
+       "mes": "2025-11",
+       "cu": 795.93,
+       "c": 119.83
+      },
+      {
+       "mes": "2025-12",
+       "cu": 795.93,
+       "c": null
+      },
+      {
+       "mes": "2026-01",
+       "cu": 795.93,
+       "c": null
+      },
+      {
+       "mes": "2026-02",
+       "cu": 795.93,
+       "c": null
+      }
+     ]
+    },
+    {
+     "nivel": "N2",
+     "propiedad": "OR propietario",
+     "historico": [
+      {
+       "mes": "2024-01",
+       "cu": 752.8,
+       "c": null
+      },
+      {
+       "mes": "2024-02",
+       "cu": 753.0,
+       "c": null
+      },
+      {
+       "mes": "2024-03",
+       "cu": 774.8,
+       "c": null
+      },
+      {
+       "mes": "2024-04",
+       "cu": 823.5,
+       "c": null
+      },
+      {
+       "mes": "2024-05",
+       "cu": 828.7,
+       "c": null
+      },
+      {
+       "mes": "2024-06",
+       "cu": 768.3,
+       "c": null
+      },
+      {
+       "mes": "2024-07",
+       "cu": 743.5,
+       "c": null
+      },
+      {
+       "mes": "2024-08",
+       "cu": 701.6,
+       "c": null
+      },
+      {
+       "mes": "2024-09",
+       "cu": 726.6,
+       "c": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "afinia",
+   "nombre": "Afinia",
+   "tarifas": []
+  },
+  {
+   "id": "vatia",
+   "nombre": "Vatia",
+   "tarifas": []
+  },
+  {
+   "id": "epm",
+   "nombre": "EPM",
+   "tarifas": []
+  },
+  {
+   "id": "enerbit",
+   "nombre": "Enerbit",
+   "tarifas": []
+  },
+  {
+   "id": "factura",
+   "nombre": "Factura de ejemplo",
+   "tarifas": [
+    {
+     "nivel": "N1",
+     "propiedad": "Según factura",
+     "historico": [
+      {
+       "mes": "2026-12",
+       "cu": 1005.404,
+       "c": 141.4746
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
