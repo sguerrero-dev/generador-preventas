@@ -1031,7 +1031,7 @@ const MS={clientId:'ff443cac-00cd-456c-a1de-faa98b027d9a',tenant:'ef96ce33-bf4b-
 let MSAL=null,CUENTA=null,SITE=null,LISTAS={};
 const spEstado=t=>{$('spInfo').textContent=t};
 async function msalInit(){if(MSAL)return MSAL;await cargarLib('https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js');
-  MSAL=new msal.PublicClientApplication({auth:{clientId:MS.clientId,authority:'https://login.microsoftonline.com/'+MS.tenant,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  MSAL=new msal.PublicClientApplication({auth:{clientId:MS.clientId,authority:'https://login.microsoftonline.com/'+MS.tenant,redirectUri:new URL('auth.html',location.href).href},cache:{cacheLocation:'localStorage'}});
   await MSAL.handleRedirectPromise().catch(()=>{});CUENTA=MSAL.getAllAccounts()[0]||null;return MSAL}
 async function token(){await msalInit();try{return (await MSAL.acquireTokenSilent({scopes:MS.scopes,account:CUENTA})).accessToken}catch(e){const r=await MSAL.acquireTokenPopup({scopes:MS.scopes});CUENTA=r.account;return r.accessToken}}
 async function g(path,opt={}){const t=await token();const r=await fetch('https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'HonorNonIndexedQueriesWarningMayFailRandomly',...(opt.headers||{})}});
