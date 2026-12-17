@@ -2,12 +2,30 @@
  "_nota": "Catálogo de equipos con el precio de costo más reciente de las cotizaciones de Energía & Movilidad (carpeta ESF). 'costo' en COP; si solo hay precio en dólares se usa 'usd' × TRM. 'cot' y 'fecha' indican la cotización de origen. Actualice aquí cuando llegue una cotización nueva.",
  "paneles": [
   {
+   "modelo": "Panel solar 730 W",
+   "w": 730,
+   "area": 2.6,
+   "voc": 50.0,
+   "costo": 390000,
+   "cot": "Proyectos anteriores",
+   "fecha": "2026-11"
+  },
+  {
+   "modelo": "Panel solar 725 W",
+   "w": 725,
+   "area": 2.6,
+   "voc": 50.0,
+   "costo": 386900,
+   "cot": "Proyectos anteriores",
+   "fecha": "2026-10"
+  },
+  {
    "modelo": "Panel solar 700 W",
    "w": 700,
    "area": 2.5,
    "voc": 49.72,
    "costo": 357700,
-   "cot": "Proyecto Aguamarina",
+   "cot": "Proyectos anteriores",
    "fecha": "2025"
   },
   {
@@ -16,7 +34,7 @@
    "area": 2.5,
    "voc": 49.72,
    "costo": 390500,
-   "cot": "Proyecto M. I. Manotas",
+   "cot": "Proyectos anteriores",
    "fecha": "2026"
   },
   {
@@ -300,25 +318,25 @@
  ],
  "referencias": [
   {
-   "proyecto": "Miguel Char · Aguamarina (híbrido GoodWe)",
+   "proyecto": "Ref. 1 · híbrido",
    "wp": 16800,
    "sinIva": 83208392,
    "conIva": 91750740
   },
   {
-   "proyecto": "María Isabel Manotas (híbrido)",
+   "proyecto": "Ref. 2 · híbrido",
    "wp": 14910,
    "sinIva": 58177410,
    "conIva": 63466712
   },
   {
-   "proyecto": "María Isabel Manotas (on-grid GoodWe)",
+   "proyecto": "Ref. 3 · on-grid",
    "wp": 35500,
    "sinIva": 96099462,
    "conIva": 102881034
   },
   {
-   "proyecto": "María Isabel Manotas (on-grid SolarEdge)",
+   "proyecto": "Ref. 4 · on-grid",
    "wp": 35500,
    "sinIva": 125217360,
    "conIva": 132621235
