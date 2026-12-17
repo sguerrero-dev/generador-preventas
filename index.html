@@ -41,10 +41,12 @@ button.pri{background:var(--co);color:#fff;border-color:var(--co)}
   <div><h1>Generador de preventas solares</h1><small id="hdrCliente">Nueva preventa</small></div>
   <div class="act noprint">
     <select id="lista" aria-label="Preventas guardadas" style="width:auto;min-width:180px;color:#0b0d14;background:#fff"></select>
+    <button id="bSp">Conectar SharePoint</button>
     <button id="bNuevo">Nueva</button>
     <button id="bGuardar" class="pri">Guardar</button>
   </div>
 </header>
+<p class="noprint" style="margin:0;padding:6px clamp(16px,3vw,32px);font-size:13px;background:var(--pale);border-bottom:1px solid var(--line)"><span id="spInfo">Sin conectar: las preventas se guardan solo en este navegador.</span> <a href="#" id="spCfg">Cambiar sitio de SharePoint</a></p>
 <section class="kpis" aria-label="Indicadores">
   <div><b id="kPp">–</b><span>Potencia pico</span></div>
   <div><b id="kNp">–</b><span>Paneles</span></div>
@@ -386,7 +388,7 @@ const mm=v=>isFinite(v)?(v<0?'-$':'$')+nf(Math.abs(v)/1e6,1)+' M':'–';
 const pct=(v,d=0)=>isFinite(v)?nf(v*100,d)+'%':'–';
 const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const DIAS=[31,28,31,30,31,30,31,31,30,31,30,31];
-const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));if(/^pv-(tarifas|catalogo)-local$/.test(k)&&typeof spSubirConfig==='function')spSubirConfig();return true}catch(e){return false}}};
 
 const OR_CIUDAD={'Barranquilla':'Air-e','Santa Marta':'Air-e','Puerto Colombia':'Air-e','Soledad':'Air-e','Riohacha':'Air-e','Cartagena':'Afinia','Valledupar':'Afinia','Montería':'Afinia','Sincelejo':'Afinia','Medellín':'EPM','Envigado':'EPM','Rionegro':'EPM'};
 const CIUDADES={"Barranquilla":[10.9685,-74.7813],"Santa Marta":[11.2408,-74.199],"Cartagena":[10.391,-75.4794],"Puerto Colombia":[11.0167,-74.8833],"Soledad":[10.9184,-74.7646],"Valledupar":[10.4631,-73.2532],"Riohacha":[11.5444,-72.9072],"Montería":[8.7479,-75.8814],"Sincelejo":[9.3047,-75.3978],"Medellín":[6.2442,-75.5812],"Envigado":[6.1759,-75.5917],"Rionegro":[6.1551,-75.3737],"Bogotá":[4.711,-74.0721],"Cali":[3.4516,-76.532],"Bucaramanga":[7.1193,-73.1227],"Otra (coordenadas manuales)":null};
@@ -1002,6 +1004,9 @@ async function leerCotizacion(file){const {txt}=await textoPDF(file);const t=txt
   store.set('pv-catalogo-local',L);return {q,n,items}}
 $('fCot').onchange=async()=>{const fs=[...$('fCot').files];let out=[];for(const f of fs){try{$('cotInfo').textContent='Leyendo '+f.name+'…';const r=await leerCotizacion(f);out.push(`${r.q}: ${r.n} precio(s) actualizados${r.items.length?' — '+r.items.join(' · '):''}`)}catch(e){out.push(f.name+': no se pudo leer')}}
   aplicarCatLocal();update();$('cotInfo').textContent=out.join(' | ')+'. Los cambios quedan en este navegador; copia el catalogo.json al repositorio para que los vea todo el equipo.';$('fCot').value=''};
+$('bSp').onclick=spConectar;
+$('spCfg').onclick=e=>{e.preventDefault();dlg('Sitio de SharePoint','<p>URL del sitio donde se crean las listas "Preventas Solares" y "Preventas Config".</p><input id="spUrl" value="'+esc(sitioUrl())+'"><button id="spOk" class="pri">Guardar</button>')};
+document.addEventListener('click',e=>{if(e.target.id==='spOk'){store.set('pv-sp-site',$('spUrl').value.trim());SITE=null;LISTAS={};$('dlg').classList.remove('on');if(CUENTA)spConectar()}});
 $('bExpCat').onclick=async()=>{const s=JSON.stringify(CAT,null,1);try{await navigator.clipboard.writeText(s);$('cotInfo').textContent='catalogo.json copiado. Pégalo en data/catalogo.json del repositorio.'}catch(e){dlg('catalogo.json',`<textarea style="min-height:300px">${esc(s)}</textarea>`)}};
 // tarifas: cada factura leída alimenta la tabla
 function tarifaDesdeFactura(p){if(!p.or||!p.cu||!p.periodo)return;const loc=store.get('pv-tarifas-local')||[];
@@ -1020,6 +1025,45 @@ $('fTarOR').onchange=async()=>{const f=$('fTarOR').files[0];if(!f)return;$('tarP
     $('tarPrev').innerHTML=TPREV.length?`<p class="note">Encontré ${TPREV.length} tarifa(s) de ${esc(or||'operador sin identificar')} ${esc(mes)}. Revisa y agrega:</p><table><tr><th>Nivel</th><th>Propiedad</th><th>CU</th></tr>${TPREV.map(x=>`<tr><td>${x.nivel}</td><td>${esc(x.prop)}</td><td>${nf(x.cu,2)}</td></tr>`).join('')}</table><button id="bTarOK" class="pri">Agregar a la tabla</button>`:'<p class="note">No encontré filas de CU por nivel en ese PDF. Agrega la tarifa a mano abajo.</p>'}
   catch(e){$('tarPrev').textContent='No se pudo leer el PDF aquí. En GitHub Pages funciona.'}$('fTarOR').value=''};
 document.addEventListener('click',e=>{if(e.target.id!=='bTarOK')return;const loc=store.get('pv-tarifas-local')||[];TPREV.forEach(x=>loc.push({or:x.or||'Sin operador',nivel:x.nivel,prop:x.prop,mes:x.mes||new Date().toISOString().slice(0,7),cu:x.cu,c:x.c}));store.set('pv-tarifas-local',loc);tarUI();$('tarPrev').innerHTML=`<p class="note">${TPREV.length} tarifa(s) agregadas.</p>`});
+
+/* ===================== SHAREPOINT (Microsoft 365 de Salva) ===================== */
+const MS={clientId:'ff443cac-00cd-456c-a1de-faa98b027d9a',tenant:'ef96ce33-bf4b-40b7-9954-1838a49c0f36',scopes:['Sites.ReadWrite.All']};
+let MSAL=null,CUENTA=null,SITE=null,LISTAS={};
+const spEstado=t=>{$('spInfo').textContent=t};
+async function msalInit(){if(MSAL)return MSAL;await cargarLib('https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js');
+  MSAL=new msal.PublicClientApplication({auth:{clientId:MS.clientId,authority:'https://login.microsoftonline.com/'+MS.tenant,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  await MSAL.handleRedirectPromise().catch(()=>{});CUENTA=MSAL.getAllAccounts()[0]||null;return MSAL}
+async function token(){await msalInit();try{return (await MSAL.acquireTokenSilent({scopes:MS.scopes,account:CUENTA})).accessToken}catch(e){const r=await MSAL.acquireTokenPopup({scopes:MS.scopes});CUENTA=r.account;return r.accessToken}}
+async function g(path,opt={}){const t=await token();const r=await fetch('https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'HonorNonIndexedQueriesWarningMayFailRandomly',...(opt.headers||{})}});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(r.status+' '+m)}return r.status===204?null:r.json()}
+function sitioUrl(){return (store.get('pv-sp-site')||'https://salvaenergy.sharepoint.com').trim()}
+async function sitio(){if(SITE)return SITE;const u=new URL(sitioUrl());const p=u.pathname.replace(/\/$/,'');SITE=(await g(`/sites/${u.host}${p&&p!=='/'?':'+p:''}`)).id;return SITE}
+async function spLista(nombre,cols){if(LISTAS[nombre])return LISTAS[nombre];const s=await sitio();
+  const r=await g(`/sites/${s}/lists?$filter=displayName eq '${nombre}'`);let l=r.value[0];
+  if(!l)l=await g(`/sites/${s}/lists`,{method:'POST',body:JSON.stringify({displayName:nombre,columns:cols,list:{template:'genericList'}})});
+  return LISTAS[nombre]=l.id}
+const COLS_PV=[{name:'PreventaId',text:{}},{name:'Cliente',text:{}},{name:'Ciudad',text:{}},{name:'kWp',number:{}},{name:'InversionConIVA',number:{}},{name:'Tipo',text:{}},{name:'Datos',text:{allowMultipleLines:true,linesForEditing:6}}];
+const COLS_CFG=[{name:'Datos',text:{allowMultipleLines:true,linesForEditing:6}}];
+async function spConectar(){try{spEstado('Conectando con Microsoft 365…');await msalInit();if(!CUENTA){const r=await MSAL.loginPopup({scopes:MS.scopes});CUENTA=r.account}
+  await spLista('Preventas Solares',COLS_PV);await spLista('Preventas Config',COLS_CFG);spEstado(`Conectado como ${CUENTA.username} · ${sitioUrl()}`);
+  $('bSp').textContent='SharePoint ✓';await spBajarConfig();await spListar()}
+  catch(e){spEstado('No se pudo conectar: '+e.message+'. Revisa la URL del sitio o tus permisos en él.')}}
+async function spListar(){const s=await sitio(),l=await spLista('Preventas Solares',COLS_PV);
+  const r=await g(`/sites/${s}/lists/${l}/items?expand=fields(select=Title,Cliente,Ciudad,kWp,InversionConIVA,PreventaId)&$top=500`);
+  SP_ITEMS=r.value.map(i=>({id:i.id,f:i.fields,mod:i.lastModifiedDateTime,por:i.lastModifiedBy?.user?.displayName||''}));lista_();}
+let SP_ITEMS=[];
+async function spGuardar(){const s=await sitio(),l=await spLista('Preventas Solares',COLS_PV);const datos={...S,img:{}};
+  const fields={Title:S.cli.nombre||'Sin nombre',PreventaId:S.id,Cliente:S.cli.nombre||'',Ciudad:S.cli.ciudad||'',kWp:+(R.Pp/1000).toFixed(2),InversionConIVA:Math.round(R.capex.totalCon),Tipo:S.inv.tipo,Datos:JSON.stringify(datos)};
+  const ex=SP_ITEMS.find(x=>x.f.PreventaId===S.id);
+  if(ex)await g(`/sites/${s}/lists/${l}/items/${ex.id}/fields`,{method:'PATCH',body:JSON.stringify(fields)});else await g(`/sites/${s}/lists/${l}/items`,{method:'POST',body:JSON.stringify({fields})});
+  await spListar()}
+async function spAbrir(id){const s=await sitio(),l=await spLista('Preventas Solares',COLS_PV);const it=await g(`/sites/${s}/lists/${l}/items/${id}?expand=fields(select=Datos)`);
+  S=Object.assign(defaults(),JSON.parse(it.fields.Datos));migrar();update();show(0)}
+async function spCfgItem(k){const s=await sitio(),l=await spLista('Preventas Config',COLS_CFG);const r=await g(`/sites/${s}/lists/${l}/items?expand=fields(select=Title,Datos)&$top=50`);return {s,l,it:r.value.find(x=>x.fields.Title===k)}}
+async function spBajarConfig(){for(const k of['pv-tarifas-local','pv-catalogo-local']){const {it}=await spCfgItem(k);if(it?.fields?.Datos){try{store.set(k,JSON.parse(it.fields.Datos))}catch(e){}}}
+  aplicarCatLocal();tarUI();update()}
+let cfgT;function spSubirConfig(){if(!CUENTA)return;clearTimeout(cfgT);cfgT=setTimeout(async()=>{try{for(const k of['pv-tarifas-local','pv-catalogo-local']){const {s,l,it}=await spCfgItem(k);const fields={Title:k,Datos:JSON.stringify(store.get(k)||(k==='pv-tarifas-local'?[]:{}))};
+  if(it)await g(`/sites/${s}/lists/${l}/items/${it.id}/fields`,{method:'PATCH',body:JSON.stringify(fields)});else await g(`/sites/${s}/lists/${l}/items`,{method:'POST',body:JSON.stringify({fields})})}spEstado(`Conectado como ${CUENTA.username} · tarifas y precios sincronizados`)}catch(e){spEstado('No se pudieron sincronizar tarifas y precios: '+e.message)}},1500)}
 
 /* ===================== NASA POWER ===================== */
 function nasaUrl(){return `https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=${+S.cli.lon}&latitude=${+S.cli.lat}&format=JSON`}
@@ -1093,10 +1137,13 @@ function drawAll(){if(!R)return;const id=STEPS[cur].id;const css=getComputedStyl
 new ResizeObserver(()=>drawAll()).observe(document.querySelector('.wrap'));
 
 /* ===================== GUARDAR / ENVIAR ===================== */
-function lista(){const L=store.get('pv-lista')||{};const sel=$('lista');const ops=Object.values(L).sort((a,b)=>b.t-a.t);
+function lista(){lista_()}
+function lista_(){const L=store.get('pv-lista')||{};const sel=$('lista');const ops=Object.values(L).sort((a,b)=>b.t-a.t);
+  if(CUENTA){sel.innerHTML=`<option value="">SharePoint · ${SP_ITEMS.length} preventas del equipo</option>`+SP_ITEMS.sort((a,b)=>a.mod<b.mod?1:-1).map(x=>`<option value="sp:${esc(x.id)}"${x.f.PreventaId===S.id?' selected':''}>${esc(x.f.Title||'Sin nombre')} · ${nf(x.f.kWp,1)} kWp · ${esc(x.por)} ${new Date(x.mod).toLocaleDateString('es-CO')}</option>`).join('');return}
   sel.innerHTML='<option value="">Preventas guardadas ('+ops.length+')</option>'+ops.map(p=>`<option value="${esc(p.S.id)}"${p.S.id===S.id?' selected':''}>${esc(p.S.cli.nombre||'Sin nombre')} · ${new Date(p.t).toLocaleDateString('es-CO')}</option>`).join('')}
-$('bGuardar').onclick=()=>{const L=store.get('pv-lista')||{};L[S.id]={t:Date.now(),S};if(!store.set('pv-lista',L)){const S2={...S,img:{}};L[S.id]={t:Date.now(),S:S2};store.set('pv-lista',L);dlg('Guardado sin fotos','<p>El navegador no tiene espacio para las fotos. Se guardaron los datos. Exporta el .json para conservar todo.</p>')}else{$('bGuardar').textContent='Guardado ✓';setTimeout(()=>$('bGuardar').textContent='Guardar',1500)}lista()};
-$('lista').onchange=()=>{const L=store.get('pv-lista')||{};const p=L[$('lista').value];if(p){S=Object.assign(defaults(),JSON.parse(JSON.stringify(p.S)));migrar();update()}};
+$('bGuardar').onclick=async()=>{if(CUENTA){try{$('bGuardar').textContent='Guardando…';await spGuardar();$('bGuardar').textContent='Guardado en SharePoint ✓'}catch(e){spEstado('No se pudo guardar en SharePoint: '+e.message);$('bGuardar').textContent='Guardar'}setTimeout(()=>$('bGuardar').textContent='Guardar',2000);return}const L=store.get('pv-lista')||{};L[S.id]={t:Date.now(),S};if(!store.set('pv-lista',L)){const S2={...S,img:{}};L[S.id]={t:Date.now(),S:S2};store.set('pv-lista',L);dlg('Guardado sin fotos','<p>El navegador no tiene espacio para las fotos. Se guardaron los datos. Exporta el .json para conservar todo.</p>')}else{$('bGuardar').textContent='Guardado ✓';setTimeout(()=>$('bGuardar').textContent='Guardar',1500)}lista()};
+// (sp)
+$('lista').onchange=()=>{if($('lista').value.startsWith('sp:')){spAbrir($('lista').value.slice(3)).catch(e=>spEstado('No se pudo abrir: '+e.message));return}const L=store.get('pv-lista')||{};const p=L[$('lista').value];if(p){S=Object.assign(defaults(),JSON.parse(JSON.stringify(p.S)));migrar();update()}};
 $('bNuevo').onclick=()=>{S=defaults();update();show(0)};
 function resumen(){const a=R.anios[0];return [
  `PREVENTA SOLAR · ${S.cli.nombre||'Cliente'} · NIC ${S.cli.nic||'—'}`,`${S.cli.ciudad} · ${S.cli.dir||''}`,'',
@@ -1134,6 +1181,7 @@ const h=STEPS.findIndex(s=>'#'+s.id===location.hash);show(h>=0?h:0);
 addEventListener('hashchange',()=>{const i=STEPS.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==cur)show(i)});
 cargarDatos();
 selOR();
+if(location.protocol.startsWith('http')&&!/claude/.test(location.host))msalInit().then(()=>{if(CUENTA)spConectar()}).catch(()=>{});
 if(location.protocol.startsWith('http')&&!/claude/.test(location.host)&&/Proyectos anteriores/.test(S.dim.hspFuente))nasa(true);
 }
 </script>
